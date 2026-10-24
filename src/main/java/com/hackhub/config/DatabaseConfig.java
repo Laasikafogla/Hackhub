@@ -9,20 +9,12 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
 
 import javax.sql.DataSource;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Configuration
 @Profile("prod")
 public class DatabaseConfig {
 
     private static final Logger log = LoggerFactory.getLogger(DatabaseConfig.class);
-
-    // Robust pattern for postgresql://[user]:[password]@[host]:[port]/[database]
-    // Tolerates special characters in passwords without strict URI parsing exceptions
-    private static final Pattern URI_PATTERN = Pattern.compile(
-            "^(?:postgres|postgresql|jdbc:postgresql)://(?:([^:@]+)(?::([^@]*))?@)?([^:/]+)(?::(\\d+))?(?:/([^?#]*))?(?:\\?(.*))?$"
-    );
 
     @Bean
     public DataSource dataSource(Environment env) {
@@ -36,69 +28,163 @@ public class DatabaseConfig {
 
         HikariDataSource ds = new HikariDataSource();
 
+        String parsedUser = null;
+        String parsedPass = null;
+        String host = null;
+        String port = null;
+        String dbName = null;
+        String query = null;
+
         if (dbUrl != null && !dbUrl.isBlank()) {
-            String cleanUrl = dbUrl.trim();
-            Matcher matcher = URI_PATTERN.matcher(cleanUrl);
+            String url = dbUrl.trim();
+            if (url.startsWith("jdbc:")) {
+                url = url.substring(5);
+            }
 
-            if (matcher.matches()) {
-                String user = matcher.group(1);
-                String pass = matcher.group(2);
-                String host = matcher.group(3);
-                String port = matcher.group(4);
-                String dbName = matcher.group(5);
-                String query = matcher.group(6);
+            // Extract protocol (e.g. postgresql:// or postgres://)
+            int schemeIndex = url.indexOf("://");
+            if (schemeIndex != -1) {
+                String rest = url.substring(schemeIndex + 3);
 
-                if (port == null || port.isBlank()) {
+                // Split off query string (?...)
+                int queryIndex = rest.indexOf('?');
+                if (queryIndex != -1) {
+                    query = rest.substring(queryIndex + 1);
+                    rest = rest.substring(0, queryIndex);
+                }
+
+                // Split off database path (/...)
+                int slashIndex = rest.indexOf('/');
+                String authority;
+                if (slashIndex != -1) {
+                    authority = rest.substring(0, slashIndex);
+                    String path = rest.substring(slashIndex + 1);
+                    if (!path.isBlank()) {
+                        dbName = path;
+                    }
+                } else {
+                    authority = rest;
+                }
+
+                // Inside authority: [userInfo@]host[:port]
+                // The userInfo is separated from host by the LAST '@'
+                int lastAt = authority.lastIndexOf('@');
+                String hostPort;
+                if (lastAt != -1) {
+                    String userInfo = authority.substring(0, lastAt);
+                    hostPort = authority.substring(lastAt + 1);
+                    int colon = userInfo.indexOf(':');
+                    if (colon != -1) {
+                        parsedUser = userInfo.substring(0, colon);
+                        parsedPass = userInfo.substring(colon + 1);
+                    } else {
+                        parsedUser = userInfo;
+                    }
+                } else {
+                    hostPort = authority;
+                }
+
+                // Inside hostPort: host[:port]
+                int colon = hostPort.lastIndexOf(':');
+                if (colon != -1) {
+                    host = hostPort.substring(0, colon);
+                    port = hostPort.substring(colon + 1);
+                } else {
+                    host = hostPort;
                     port = "5432";
                 }
-                if (dbName == null || dbName.isBlank()) {
-                    dbName = "postgres";
-                }
-
-                // If user accidentally included literal brackets like [mypassword], strip them safely
-                if (pass != null && pass.startsWith("[") && pass.endsWith("]")) {
-                    pass = pass.substring(1, pass.length() - 1);
-                }
-
-                String jdbcUrl = "jdbc:postgresql://" + host + ":" + port + "/" + dbName;
-                if (query != null && !query.isBlank()) {
-                    jdbcUrl += "?" + query;
-                } else {
-                    jdbcUrl += "?sslmode=require";
-                }
-
-                ds.setJdbcUrl(jdbcUrl);
-                if (user != null && !user.isBlank()) {
-                    ds.setUsername(user.trim());
-                }
-                if (pass != null && !pass.isBlank()) {
-                    ds.setPassword(pass.trim());
-                }
-                log.info("Robustly configured PostgreSQL for host: {}, port: {}, database: {}, user: {}", host, port, dbName, user);
             } else {
-                ds.setJdbcUrl(cleanUrl.startsWith("jdbc:") ? cleanUrl : "jdbc:" + cleanUrl);
-                log.info("Using raw JDBC URL: {}", ds.getJdbcUrl());
+                // Raw non-standard URL
+                ds.setJdbcUrl(url.startsWith("jdbc:") ? url : "jdbc:" + url);
             }
-        } else {
-            String host = env.getProperty("DB_HOST", "localhost");
-            String port = env.getProperty("DB_PORT", "5432");
-            String dbName = env.getProperty("DB_NAME", "hackhub");
-            ds.setJdbcUrl("jdbc:postgresql://" + host + ":" + port + "/" + dbName);
-            log.info("Falling back to host: {}, port: {}", host, port);
         }
 
-        // Explicit username/password override if provided separately
-        String overrideUser = env.getProperty("SPRING_DATASOURCE_USERNAME");
-        if (overrideUser != null && !overrideUser.isBlank()) {
-            ds.setUsername(overrideUser.trim());
+        // Fallbacks if not parsed from URL
+        if (host == null || host.isBlank()) {
+            host = env.getProperty("DB_HOST", "localhost");
+        }
+        if (port == null || port.isBlank()) {
+            port = env.getProperty("DB_PORT", "5432");
+        }
+        if (dbName == null || dbName.isBlank()) {
+            dbName = env.getProperty("DB_NAME", "postgres");
         }
 
-        String overridePass = env.getProperty("SPRING_DATASOURCE_PASSWORD");
-        if (overridePass != null && !overridePass.isBlank()) {
-            ds.setPassword(overridePass.trim());
+        // Strip literal brackets if user accidentally left [password]
+        if (parsedPass != null && parsedPass.startsWith("[") && parsedPass.endsWith("]")) {
+            parsedPass = parsedPass.substring(1, parsedPass.length() - 1);
+        }
+
+        // Environment overrides
+        String envUser = env.getProperty("SPRING_DATASOURCE_USERNAME");
+        if (envUser == null || envUser.isBlank()) {
+            envUser = env.getProperty("DB_USER");
+        }
+
+        String envPass = env.getProperty("SPRING_DATASOURCE_PASSWORD");
+        if (envPass == null || envPass.isBlank()) {
+            envPass = env.getProperty("DB_PASSWORD");
+        }
+
+        // Determine final username: prioritize URL user if present, else env override
+        String finalUser = (parsedUser != null && !parsedUser.isBlank()) ? parsedUser : envUser;
+        String finalPass = (parsedPass != null && !parsedPass.isBlank()) ? parsedPass : envPass;
+
+        // If explicit non-default env override provided, allow it to override
+        if (envUser != null && !envUser.isBlank() && !"postgres".equals(envUser)) {
+            finalUser = envUser;
+        }
+        if (envPass != null && !envPass.isBlank()) {
+            finalPass = envPass;
+        }
+
+        // Supabase pooler validation warning
+        if (host != null && host.contains("pooler.supabase.com") && "postgres".equals(finalUser)) {
+            log.warn("===============================================================================");
+            log.warn("WARNING: Connecting to Supabase Pooler with username 'postgres'.");
+            log.warn("Supabase poolers (port 6543 / 5432) require username in format 'postgres.<project-ref>'");
+            log.warn("Example: postgres.svabjhntiuwvpzqixvsb. Using plain 'postgres' will fail authentication!");
+            log.warn("===============================================================================");
+        }
+
+        // Construct clean JDBC URL
+        StringBuilder jdbcUrl = new StringBuilder("jdbc:postgresql://")
+                .append(host)
+                .append(":")
+                .append(port)
+                .append("/")
+                .append(dbName);
+
+        boolean isPooler = "6543".equals(port) || (host != null && host.contains("pooler.supabase.com"));
+
+        jdbcUrl.append("?sslmode=require");
+        if (isPooler) {
+            // Transaction pooler (PgBouncer) requires disabled prepared statement caching
+            jdbcUrl.append("&prepareThreshold=0");
+        }
+
+        if (query != null && !query.isBlank()) {
+            String[] params = query.split("&");
+            for (String p : params) {
+                if (!p.startsWith("sslmode=") && !p.startsWith("prepareThreshold=")) {
+                    jdbcUrl.append("&").append(p);
+                }
+            }
+        }
+
+        ds.setJdbcUrl(jdbcUrl.toString());
+        if (finalUser != null && !finalUser.isBlank()) {
+            ds.setUsername(finalUser.trim());
+        }
+        if (finalPass != null && !finalPass.isBlank()) {
+            ds.setPassword(finalPass.trim());
         }
 
         ds.setDriverClassName("org.postgresql.Driver");
+
+        log.info("Configured PostgreSQL connection -> host: {}, port: {}, database: {}, username: '{}' (password length: {})",
+                host, port, dbName, finalUser, (finalPass != null ? finalPass.length() : 0));
+
         return ds;
     }
 }
