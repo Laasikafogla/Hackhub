@@ -9,13 +9,20 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
 
 import javax.sql.DataSource;
-import java.net.URI;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Configuration
 @Profile("prod")
 public class DatabaseConfig {
 
     private static final Logger log = LoggerFactory.getLogger(DatabaseConfig.class);
+
+    // Robust pattern for postgresql://[user]:[password]@[host]:[port]/[database]
+    // Tolerates special characters in passwords without strict URI parsing exceptions
+    private static final Pattern URI_PATTERN = Pattern.compile(
+            "^(?:postgres|postgresql|jdbc:postgresql)://(?:([^:@]+)(?::([^@]*))?@)?([^:/]+)(?::(\\d+))?(?:/([^?#]*))?(?:\\?(.*))?$"
+    );
 
     @Bean
     public DataSource dataSource(Environment env) {
@@ -31,40 +38,46 @@ public class DatabaseConfig {
 
         if (dbUrl != null && !dbUrl.isBlank()) {
             String cleanUrl = dbUrl.trim();
-            // If it's a URI format like postgresql://user:pass@host:port/db
-            if (cleanUrl.startsWith("postgres://") || cleanUrl.startsWith("postgresql://")) {
-                try {
-                    String toParse = cleanUrl.replaceFirst("^postgres://", "postgresql://");
-                    URI uri = new URI(toParse);
-                    String host = uri.getHost();
-                    int port = uri.getPort() == -1 ? 5432 : uri.getPort();
-                    String path = uri.getPath();
-                    if (path != null && path.startsWith("/")) {
-                        path = path.substring(1);
-                    }
-                    String query = uri.getQuery();
-                    String jdbcUrl = "jdbc:postgresql://" + host + ":" + port + "/" + (path != null && !path.isBlank() ? path : "postgres");
-                    if (query != null && !query.isBlank()) {
-                        jdbcUrl += "?" + query;
-                    } else {
-                        jdbcUrl += "?sslmode=require";
-                    }
+            Matcher matcher = URI_PATTERN.matcher(cleanUrl);
 
-                    ds.setJdbcUrl(jdbcUrl);
+            if (matcher.matches()) {
+                String user = matcher.group(1);
+                String pass = matcher.group(2);
+                String host = matcher.group(3);
+                String port = matcher.group(4);
+                String dbName = matcher.group(5);
+                String query = matcher.group(6);
 
-                    String userInfo = uri.getUserInfo();
-                    if (userInfo != null && userInfo.contains(":")) {
-                        String[] parts = userInfo.split(":", 2);
-                        ds.setUsername(parts[0]);
-                        ds.setPassword(parts[1]);
-                    }
-                    log.info("Auto-configured PostgreSQL DataSource for host: {}, port: {}", host, port);
-                } catch (Exception e) {
-                    log.warn("Could not parse URI format ({}), falling back to direct URL: {}", cleanUrl, e.getMessage());
-                    ds.setJdbcUrl(cleanUrl.startsWith("jdbc:") ? cleanUrl : "jdbc:" + cleanUrl);
+                if (port == null || port.isBlank()) {
+                    port = "5432";
                 }
+                if (dbName == null || dbName.isBlank()) {
+                    dbName = "postgres";
+                }
+
+                // If user accidentally included literal brackets like [mypassword], strip them safely
+                if (pass != null && pass.startsWith("[") && pass.endsWith("]")) {
+                    pass = pass.substring(1, pass.length() - 1);
+                }
+
+                String jdbcUrl = "jdbc:postgresql://" + host + ":" + port + "/" + dbName;
+                if (query != null && !query.isBlank()) {
+                    jdbcUrl += "?" + query;
+                } else {
+                    jdbcUrl += "?sslmode=require";
+                }
+
+                ds.setJdbcUrl(jdbcUrl);
+                if (user != null && !user.isBlank()) {
+                    ds.setUsername(user.trim());
+                }
+                if (pass != null && !pass.isBlank()) {
+                    ds.setPassword(pass.trim());
+                }
+                log.info("Robustly configured PostgreSQL for host: {}, port: {}, database: {}, user: {}", host, port, dbName, user);
             } else {
-                ds.setJdbcUrl(cleanUrl);
+                ds.setJdbcUrl(cleanUrl.startsWith("jdbc:") ? cleanUrl : "jdbc:" + cleanUrl);
+                log.info("Using raw JDBC URL: {}", ds.getJdbcUrl());
             }
         } else {
             String host = env.getProperty("DB_HOST", "localhost");
@@ -74,21 +87,15 @@ public class DatabaseConfig {
             log.info("Falling back to host: {}, port: {}", host, port);
         }
 
-        // Explicit username/password override if provided
-        String user = env.getProperty("SPRING_DATASOURCE_USERNAME");
-        if (user == null || user.isBlank()) {
-            user = env.getProperty("DB_USER");
-        }
-        if (user != null && !user.isBlank()) {
-            ds.setUsername(user.trim());
+        // Explicit username/password override if provided separately
+        String overrideUser = env.getProperty("SPRING_DATASOURCE_USERNAME");
+        if (overrideUser != null && !overrideUser.isBlank()) {
+            ds.setUsername(overrideUser.trim());
         }
 
-        String pass = env.getProperty("SPRING_DATASOURCE_PASSWORD");
-        if (pass == null || pass.isBlank()) {
-            pass = env.getProperty("DB_PASSWORD");
-        }
-        if (pass != null && !pass.isBlank()) {
-            ds.setPassword(pass.trim());
+        String overridePass = env.getProperty("SPRING_DATASOURCE_PASSWORD");
+        if (overridePass != null && !overridePass.isBlank()) {
+            ds.setPassword(overridePass.trim());
         }
 
         ds.setDriverClassName("org.postgresql.Driver");
