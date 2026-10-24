@@ -46,32 +46,6 @@ Access the application at: `http://localhost:8080`
 
 ---
 
-## Production Deployment
-
-### Option A: 1-Click Cloud Deployment (Render / Railway)
-1. Push your code to a GitHub repository.
-2. In **Render** or **Railway**, create a **New Web Service** connected to your repo.
-3. The platform detects the multi-stage `Dockerfile` automatically.
-4. Attach a free/managed **PostgreSQL** database:
-   - Set environment variable: `SPRING_PROFILES_ACTIVE=prod`
-   - Render/Railway automatically injects the database credentials.
-5. Your app goes live with free SSL!
-
-### Option B: Deploy with Docker Compose
-To run HackHub with production PostgreSQL on any server or VPS:
-```bash
-docker compose up -d --build
-```
-This builds the Spring Boot container and starts a persistent PostgreSQL 16 database.
-
-### Option C: Standalone JAR on Ubuntu / AWS EC2
-```bash
-mvn clean package -DskipTests
-java -jar -Dspring.profiles.active=prod target/hackhub-1.0.0.jar
-```
-
----
-
 ## Demo Credentials
 
 All demo accounts share the password: `Password123!`
