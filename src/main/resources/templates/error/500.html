@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: body(~{::content})}">
+<head><title>500 Internal Error – HackHub</title></head>
+<body>
+<th:block th:fragment="content">
+
+<div class="container" style="max-width: 560px; text-align: center;">
+    <div class="fc" style="padding: 48px 32px;">
+        <div style="font-size: 54px; margin-bottom: 16px;">⚡</div>
+        <h2>500 — <span style="background: var(--grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Server Error</span></h2>
+        <p class="lead" style="margin: 14px auto 28px; font-size: 14.5px;" th:text="${errorMessage != null ? errorMessage : 'An unexpected exception occurred while processing this operation. Our engineers have been alerted.'}">
+            An unexpected error occurred while executing this operation.
+        </p>
+        <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+            <a th:href="@{/}" class="btn">
+                Return to Safe Harbor &rarr;
+            </a>
+            <a th:href="@{/my-events}" class="btn ghost">
+                My Dashboard
+            </a>
+        </div>
+    </div>
+</div>
+
+</th:block>
+</body>
+</html>

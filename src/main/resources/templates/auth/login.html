@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: body(~{::content})}">
+<head><title>Sign In – HackHub</title></head>
+<body>
+<th:block th:fragment="content">
+
+<div class="container" style="max-width: 480px;">
+    <div class="fc" style="padding: 40px 32px;">
+        <div style="text-align: center; margin-bottom: 28px;">
+            <div class="tag p" style="margin-bottom: 12px;"><span>🔐</span> Access HackHub</div>
+            <h2>Welcome <span style="background: var(--grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Back</span></h2>
+            <p class="lead" style="margin-top: 8px; font-size: 14px;">Sign in to manage your hackathons, teams, or judging panels.</p>
+        </div>
+
+        <div th:if="${param.error}" class="tag" style="width: 100%; padding: 12px; margin-bottom: 20px; background: rgba(255, 123, 138, 0.15); color: #FF7B8A; border-color: rgba(255, 123, 138, 0.3);">
+            <span>⚠️</span> Invalid email address or password.
+        </div>
+
+        <div th:if="${param.logout}" class="tag" style="width: 100%; padding: 12px; margin-bottom: 20px; background: rgba(144, 255, 203, 0.15); color: #90FFCB; border-color: rgba(144, 255, 203, 0.3);">
+            <span>✓</span> You have been securely signed out.
+        </div>
+
+        <div th:if="${param.registered}" class="tag" style="width: 100%; padding: 12px; margin-bottom: 20px; background: rgba(144, 255, 203, 0.15); color: #90FFCB; border-color: rgba(144, 255, 203, 0.3);">
+            <span>✨</span> Registration successful! Please sign in with your credentials.
+        </div>
+
+        <form th:action="@{/login}" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+
+            <div class="form-group" style="margin-bottom: 18px;">
+                <label for="email" style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; color: #E8E5F7;">Email Address</label>
+                <input type="email" id="email" name="email" required placeholder="alex@hackhub.io" autofocus autocomplete="username" />
+            </div>
+
+            <div class="form-group" style="margin-bottom: 24px;">
+                <label for="password" style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; color: #E8E5F7;">Password</label>
+                <input type="password" id="password" name="password" required placeholder="••••••••" autocomplete="current-password" />
+            </div>
+
+            <button type="submit" class="btn" style="width: 100%; justify-content: center; padding: 14px; font-size: 15px;">
+                Sign In to Dashboard &rarr;
+            </button>
+        </form>
+
+        <div style="text-align: center; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--muted);">
+            Don't have an account? 
+            <a th:href="@{/register}" style="color: var(--acc2); font-weight: 600;">Create one for free</a>
+        </div>
+    </div>
+</div>
+
+</th:block>
+</body>
+</html>

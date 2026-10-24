@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: body(~{::content})}">
+<head><title>403 Forbidden – HackHub</title></head>
+<body>
+<th:block th:fragment="content">
+
+<div class="container" style="max-width: 560px; text-align: center;">
+    <div class="fc" style="padding: 48px 32px;">
+        <div style="font-size: 54px; margin-bottom: 16px;">🛡️</div>
+        <h2>403 — <span style="background: var(--grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Access Denied</span></h2>
+        <p class="lead" style="margin: 14px auto 28px; font-size: 14.5px;">
+            You do not possess authorization to view or modify this hackathon resource. Permissions are strictly scoped to verified organizers, judges, volunteers, or team creators.
+        </p>
+        <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+            <a th:href="@{/my-events}" class="btn">
+                My Events Dashboard &rarr;
+            </a>
+            <a th:href="@{/}" class="btn ghost">
+                Return Home
+            </a>
+        </div>
+    </div>
+</div>
+
+</th:block>
+</body>
+</html>

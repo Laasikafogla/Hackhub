@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:replace="~{layout :: body(~{::content})}">
+<head><title>Home</title></head>
+<body>
+<th:block th:fragment="content">
+
+<div class="hero load">
+  <div class="badge"><b></b>Registrations open for live hackathons</div>
+  <h1>The All-In-One Hackathon Software <span class="grad">for Developers &amp; Organizers</span></h1>
+  <p class="sub">Registrations, team formation, judging, and live leaderboards in one place, so you spend the weekend with participants instead of spreadsheets.</p>
+  <div class="cta">
+    <th:block sec:authorize="isAnonymous()">
+      <a th:href="@{/register}" class="btn lg">Create Account</a>
+      <a th:href="@{/login}" class="btn ghost lg">Login</a>
+    </th:block>
+    <th:block sec:authorize="isAuthenticated()">
+      <a th:href="@{/events/new}" class="btn lg">+ Host a Hackathon</a>
+      <a th:href="@{/my-events}" class="btn ghost lg">Go to My Events</a>
+    </th:block>
+  </div>
+</div>
+
+<!-- 3D Interactive Dashboard Preview -->
+<div class="stage" id="stage">
+ <div class="frame" id="frame">
+  <div class="app">
+   <aside class="side">
+    <div class="logo"><i><svg viewBox="0 0 16 16" fill="#fff"><path d="M8 0l2 6-2 2-2-2zM8 16l-2-6 2-2 2 2zM0 8l6-2 2 2-2 2zM16 8l-6 2-2-2 2-2z"/></svg></i>HackHub</div>
+    <button class="on" data-tab="t1">Overview</button>
+    <button data-tab="t2">Teams</button>
+    <button data-tab="t3">Judging</button>
+    <button data-tab="t4">Leaderboard</button>
+   </aside>
+   <div class="pane">
+    <div class="bar">
+        <input id="q" placeholder="Search teams…" aria-label="Search teams">
+        <button id="addTeam">+ New team</button>
+    </div>
+    <div class="tab on" id="t1">
+     <div class="cards">
+        <div class="card"><small>Total Prize Pool</small><h4>₹1,50,000</h4></div>
+        <div class="card"><small>Grand Winner Grant</small><h4>₹75,000</h4></div>
+        <div class="card"><small>Track Innovation Awards</small><h4>₹25,000</h4></div>
+     </div>
+     <div class="chart" id="chart"></div>
+    </div>
+    <div class="tab" id="t2">
+        <table>
+            <thead><tr><th>Team</th><th>Track</th><th>Status</th></tr></thead>
+            <tbody id="tb"></tbody>
+        </table>
+    </div>
+    <div class="tab" id="t3">
+        <table>
+            <thead><tr><th>Judge</th><th>Assigned</th><th>Scored</th></tr></thead>
+            <tbody>
+              <tr><td>Dr. Alan Turing</td><td>8</td><td><span class="tag">Done</span></td></tr>
+              <tr><td>Ada Lovelace</td><td>8</td><td><span class="tag p">6 / 8</span></td></tr>
+              <tr><td>Grace Hopper</td><td>7</td><td><span class="tag p">3 / 7</span></td></tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="tab" id="t4">
+        <button class="btn sm" id="sim" style="margin-bottom:10px">Simulate judging round</button>
+        <table>
+            <thead><tr><th>#</th><th>Team</th><th>Score</th></tr></thead>
+            <tbody id="lb"></tbody>
+        </table>
+    </div>
+   </div>
+  </div>
+  <button class="play" id="play" aria-label="Play product tour"><svg viewBox="0 0 20 20"><path d="M4 2l14 8-14 8z"/></svg></button>
+ </div>
+</div>
+
+<!-- Real Active Events from Database -->
+<section id="events">
+  <h2>Active Hackathons</h2>
+  <p class="lead">Live from the HackHub database.</p>
+  
+  <div th:if="${#lists.isEmpty(events)}" class="fc" style="text-align: center; padding: 48px 24px;">
+    <p class="text-muted" style="margin-bottom: 16px;">No events created yet. Be the first to host one!</p>
+    <a th:href="@{/events/new}" class="btn">+ Host a Hackathon</a>
+  </div>
+
+  <div class="grid" th:if="${!#lists.isEmpty(events)}">
+    <div class="fc" th:each="event : ${events}">
+      <span class="tag" th:classappend="${event.status.name() == 'REGISTRATION_OPEN' ? 'tag-open' : (event.status.name() == 'JUDGING' ? 'tag-judging' : (event.status.name() == 'COMPLETED' ? 'tag-completed' : 'p'))}" th:text="${event.status}">STATUS</span>
+      <h3 style="margin:12px 0 6px" th:text="${event.title}">Event title</h3>
+      <p class="text-muted" th:text="${#strings.abbreviate(event.description, 130)}">Description</p>
+      
+      <div style="display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap;">
+        <a class="btn ghost sm" th:href="@{/events/{id}(id=${event.id})}">View Event</a>
+        <a th:if="${event.status.name() == 'REGISTRATION_OPEN'}" class="btn sm" th:href="@{/events/{id}/teams/new(id=${event.id})}">Register Team</a>
+        <a th:if="${event.status.name() == 'COMPLETED'}" class="btn ghost sm" th:href="@{/events/{id}/leaderboard(id=${event.id})}">Leaderboard</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Features Section -->
+<section id="features">
+  <h2>Everything a hackathon needs</h2>
+  <p class="lead">Hover a card. Each module is built to provide maximum transparency and fairness.</p>
+  <div class="grid" id="fgrid"></div>
+</section>
+
+<!-- Integrations Section -->
+<section id="integrations">
+  <h2>Plugs into your stack</h2>
+  <p class="lead">Click a tool to see what it connects with.</p>
+  <div class="chips" id="chips"></div>
+  <p class="chipinfo" id="chipinfo"></p>
+</section>
+
+<!-- Pricing / Payment Section (Temporarily commented out until payment gateway integration is live)
+<section id="pricing">
+  <h2>Simple pricing</h2>
+  <p class="lead">Plans designed for student clubs, university chapters, and regional organizers.</p>
+  <div class="toggle">
+    Monthly <button class="sw" id="sw" role="switch" aria-checked="false" aria-label="Bill yearly"></button> Yearly <span class="tag">save 20%</span>
+  </div>
+  <div class="grid" id="pgrid"></div>
+</section>
+-->
+
+<!-- FAQ Section -->
+<section id="faq">
+  <h2>Frequently Asked Questions</h2>
+  <p class="lead">&nbsp;</p>
+  <details>
+    <summary>Can participants form teams on the platform?</summary>
+    <p>Yes. Participants register their team with project details and teammate names before the judging deadline.</p>
+  </details>
+  <details>
+    <summary>How does multi-round judging work?</summary>
+    <p>Organizers define 1 to 5 rounds with weighted criteria totaling 100%. Teams are deterministically distributed across balanced panels and scored independently by assigned judges.</p>
+  </details>
+  <details>
+    <summary>Can disqualified teams be reinstated?</summary>
+    <p>Yes. Organizers can disqualify teams with a mandatory violation reason and reinstate them anytime before the competition completes.</p>
+  </details>
+</section>
+
+<!-- Contact CTA -->
+<section id="contact">
+  <div class="box">
+    <h2>Ready to host your next hackathon?</h2>
+    <p class="lead" style="margin-bottom:0">Get started today or sign up to experience fair judging.</p>
+    <div style="margin-top: 24px;">
+      <a th:href="@{/register}" sec:authorize="isAnonymous()" class="btn lg">Create Account</a>
+      <a th:href="@{/events/new}" sec:authorize="isAuthenticated()" class="btn lg">+ Create Event Now</a>
+    </div>
+  </div>
+</section>
+
+<!-- Product Tour Modal -->
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Product tour">
+  <div class="mbox">
+    <button class="x" id="close" aria-label="Close">&times;</button>
+    <h3>HackHub in 4 steps</h3>
+    <div class="demo">
+      <div>1. Organizer creates event and configures 1–5 rounds</div>
+      <div>2. Teams register with project details & repository links</div>
+      <div>3. Deterministic panels balance teams & judges score criteria live</div>
+      <div>4. Top-ranked qualifiers advance to the Grand Finals leaderboard</div>
+    </div>
+  </div>
+</div>
+
+<script th:inline="none">
+/* Stage 3D tilt & live simulation */
+const fr = document.querySelector('#frame'), st = document.querySelector('#stage');
+let mx = 0;
+const rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+function tilt() {
+  if (!st || !fr) return;
+  const r = st.getBoundingClientRect();
+  const p = Math.min(1, Math.max(0, (window.innerHeight - r.top) / (window.innerHeight + 200)));
+  fr.style.transform = `perspective(1000px) rotateX(${18 - p * 14}deg) rotateY(${mx * 4}deg) scale(${0.95 + p * 0.05})`;
+}
+
+window.addEventListener('scroll', () => { if (!rm) tilt(); }, { passive: true });
+if (st) {
+  st.addEventListener('mousemove', e => {
+    const r = st.getBoundingClientRect();
+    mx = (e.clientX - r.left) / r.width - 0.5;
+    if (!rm) tilt();
+  });
+  st.addEventListener('mouseleave', () => { mx = 0; tilt(); });
+  tilt();
+}
+
+/* Dashboard demo */
+const teams = [
+  ['Neural Matrix', 'AI/ML', 'Submitted'],
+  ['Quantum Leap', 'CleanTech', 'Building'],
+  ['Cyber Sentinels', 'Security', 'Submitted'],
+  ['Eco Pulse', 'IoT', 'Building'],
+  ['Data Forge', 'Data/ZK', 'Submitted'],
+  ['Stack Breakers', 'Web3', 'Building']
+];
+const scores = teams.map(t => ({ n: t[0], s: 60 + Math.floor(Math.random() * 30) }));
+
+function rowT() {
+  const q = document.querySelector('#q');
+  const val = q ? q.value.toLowerCase() : '';
+  const tb = document.querySelector('#tb');
+  if (tb) {
+    tb.innerHTML = teams.filter(t => t[0].toLowerCase().includes(val)).map(t =>
+      `<tr><td>${t[0]}</td><td>${t[1]}</td><td><span class="tag ${t[2] === 'Building' ? 'p' : ''}">${t[2]}</span></td></tr>`
+    ).join('') || '<tr><td colspan=3>No teams found.</td></tr>';
+  }
+}
+
+function rowL() {
+  scores.sort((a, b) => b.s - a.s);
+  const lb = document.querySelector('#lb');
+  if (lb) {
+    lb.innerHTML = scores.map((t, i) => `<tr><td>#${i + 1}</td><td>${t.n}</td><td>${t.s}</td></tr>`).join('');
+  }
+}
+
+function bars() {
+  const ch = document.querySelector('#chart');
+  if (ch) {
+    ch.innerHTML = Array.from({ length: 14 }, () => `<i style="--h:${20 + Math.random() * 80}%"></i>`).join('');
+  }
+}
+
+document.querySelectorAll('.side button').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('.side button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.stage .tab').forEach(t => t.classList.toggle('on', t.id === b.dataset.tab));
+    if (b.dataset.tab === 't1') bars();
+  };
+});
+
+const qInput = document.querySelector('#q');
+if (qInput) {
+  qInput.oninput = () => {
+    const teamsBtn = document.querySelectorAll('.side button')[1];
+    if (teamsBtn) teamsBtn.click();
+    rowT();
+  };
+}
+
+const simBtn = document.querySelector('#sim');
+if (simBtn) {
+  simBtn.onclick = () => {
+    scores.forEach(t => t.s = Math.min(100, Math.max(40, t.s + Math.floor(Math.random() * 15 - 6))));
+    rowL();
+    if (window.toast) window.toast('Scores recalculated live');
+  };
+}
+
+const addTeamBtn = document.querySelector('#addTeam');
+if (addTeamBtn) {
+  addTeamBtn.onclick = () => {
+    const n = ['Git Gud', 'Merge Conflict', 'Deploy Friday', 'Rubber Ducks'][teams.length % 4];
+    teams.push([n, 'Web', 'Building']);
+    scores.push({ n, s: 60 });
+    rowT();
+    rowL();
+    if (window.toast) window.toast('Team registered: ' + n);
+  };
+}
+
+rowT(); rowL(); bars();
+setInterval(() => {
+  const t1 = document.querySelector('#t1');
+  if (t1 && t1.classList.contains('on')) bars();
+}, 3500);
+
+/* Features list */
+const F = [
+  ['👥', 'Team Formation', 'Participants register projects, members, and verified repo links.'],
+  ['🎯', 'Multi-Round Setup', 'Configure 1 to 5 rounds with custom advancing quotas per panel.'],
+  ['⚖️', 'Deterministic Panels', 'Auto-balance teams across judges using round-robin distribution.'],
+  ['📝', 'Fixed Weighted Rubrics', 'Criteria lock on first score. Normalized weighted totals.'],
+  ['🏆', 'Live Leaderboard', 'Real-time 10-second polling, CSS podium, and Chart.js analytics.'],
+  ['🛡️', 'Strict Role Scoping', 'Organizer, Judge, Volunteer, and Participant permissions enforced.']
+];
+const fgrid = document.querySelector('#fgrid');
+if (fgrid) {
+  fgrid.innerHTML = F.map(f => `<div class="fc"><div class="ic">${f[0]}</div><h3>${f[1]}</h3><p>${f[2]}</p></div>`).join('');
+  document.querySelectorAll('.fc').forEach(c => c.addEventListener('mousemove', e => {
+    const r = c.getBoundingClientRect();
+    c.style.setProperty('--x', (e.clientX - r.left) + 'px');
+    c.style.setProperty('--y', (e.clientY - r.top) + 'px');
+  }));
+}
+
+/* Pricing (Temporarily commented out until payment gateway is integrated)
+const P = [
+  ['Starter', 0, ['1 Hackathon', 'Up to 100 participants', 'Standard Leaderboard', 'Community support']],
+  ['Organizer', 999, ['Unlimited events', 'Up to 1,000 participants', 'Multi-round Panels', 'Live Autosave Scoring'], 1],
+  ['Campus Pro', 2999, ['Unlimited participants', 'Custom rubrics & rounds', 'Priority Support', 'Full CSV/API exports']]
+];
+let yr = false;
+function renderPricing() {
+  const pgrid = document.querySelector('#pgrid');
+  if (pgrid) {
+    pgrid.innerHTML = P.map(p => `
+      <div class="fc ${p[3] ? 'hot' : ''}">
+        <h3>${p[0]}</h3>
+        <div class="price" style="font-size:36px;font-weight:700;margin:10px 0;">
+          ${p[1] ? '₹' + (yr ? Math.round(p[1] * 0.8) : p[1]).toLocaleString('en-IN') : 'Free'}
+          <small style="font-size:14px;color:var(--muted);font-weight:400;">${p[1] ? '/mo' : ''}</small>
+        </div>
+        <ul style="list-style:none;margin:14px 0 20px;font-size:13.5px;color:var(--nav);display:grid;gap:8px;">
+          ${p[2].map(i => `<li>✓ ${i}</li>`).join('')}
+        </ul>
+        <a href="/register" class="btn ${p[3] ? '' : 'ghost'}" style="width:100%;">Get Started</a>
+      </div>
+    `).join('');
+  }
+}
+const sw = document.querySelector('#sw');
+if (sw) {
+  sw.onclick = e => {
+    yr = !yr;
+    e.currentTarget.setAttribute('aria-checked', yr);
+    renderPricing();
+  };
+}
+renderPricing();
+*/
+
+/* Integrations Chips */
+const I = {
+  GitHub: 'Directly validates repository URLs and opens code in sandboxed new tabs.',
+  Discord: 'Synchronize announcements and team workspace roles.',
+  Slack: 'Notify judges when active rounds open and prompt for pending scores.',
+  'Google Meet': 'Provide live presentation meeting links for parallel panels.',
+  Zoom: 'Host opening ceremonies and final award presentations.'
+};
+const chipsEl = document.querySelector('#chips');
+const chipInfo = document.querySelector('#chipinfo');
+if (chipsEl && chipInfo) {
+  chipsEl.innerHTML = Object.keys(I).map(k => `<button class="chip btn ghost sm">${k}</button>`).join(' ');
+  document.querySelectorAll('.chip').forEach(c => {
+    c.onclick = () => {
+      document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === c));
+      chipInfo.textContent = I[c.textContent.trim()];
+    };
+  });
+}
+
+/* Product tour modal */
+const playBtn = document.querySelector('#play');
+if (playBtn) playBtn.onclick = () => window.openModal('modal');
+</script>
+
+</th:block>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: body(~{::content})}">
+<head><title>Judge Workspace – HackHub</title></head>
+<body>
+<th:block th:fragment="content">
+
+<div class="container">
+    <div style="margin-bottom: 32px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
+            <div>
+                <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 8px;">
+                    <div class="tag p"><span>⚖️</span> Evaluation Portal</div>
+                    <span th:if="${activeRound != null}" class="tag" style="background: rgba(168, 139, 255, 0.15); color: #C4B5FF; border-color: rgba(168, 139, 255, 0.3);" th:text="'Round ' + ${activeRound.number} + ': ' + ${activeRound.name}">Active Round</span>
+                </div>
+                <h1 th:text="${event.title}" style="font-size: clamp(28px, 4vw, 42px); margin-bottom: 4px;">Event Title</h1>
+                <p class="lead" style="text-align: left; margin: 0; font-size: 14px;" th:if="${panel != null}" th:text="'Panel assignment: ' + ${panel.name} + ' • Only your designated panel teams are visible.'">Panel Details</p>
+            </div>
+
+            <div>
+                <a th:href="@{/events/{id}(id=${event.id})}" class="btn ghost">
+                    &larr; Event Hub
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- State: No Active Round -->
+    <div th:if="${activeRound == null}" class="fc" style="text-align: center; padding: 48px 24px;">
+        <div style="font-size: 36px; margin-bottom: 12px;">⏳</div>
+        <h3>No Round Currently Active</h3>
+        <p class="lead" style="margin: 8px auto 0; max-width: 500px; font-size: 14px;">The event organizer has not activated a judging round yet. Please stand by until judging begins.</p>
+    </div>
+
+    <!-- State: Judge Not Assigned to Panel -->
+    <div th:if="${activeRound != null and panel == null}" class="fc" style="text-align: center; padding: 48px 24px;">
+        <div style="font-size: 36px; margin-bottom: 12px;">📋</div>
+        <h3>No Panel Assigned</h3>
+        <p class="lead" style="margin: 8px auto 0; max-width: 500px; font-size: 14px;">You are registered as a judge, but you have not yet been placed into a panel for this active round.</p>
+    </div>
+
+    <!-- Populated Judge Workspace -->
+    <div th:if="${activeRound != null and panel != null}">
+        
+        <!-- Criteria Legend Banner -->
+        <div class="fc" style="margin-bottom: 28px; padding: 24px 28px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+                <div>
+                    <h4 style="margin-bottom: 4px; font-size: 16px;">Evaluation Rubric (Round Weights total 100%)</h4>
+                    <p class="lead" style="text-align: left; margin: 0; font-size: 13px;">Scores autosave instantaneously on change. Formula: Weighted Total = &sum; ((Score / MaxScore) &times; Weight).</p>
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <span th:each="c : ${criteria}" class="tag" th:text="${c.name} + ' (' + ${c.weight} + '%, Max ' + ${c.maxScore} + ')'">Criterion</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Teams to Evaluate -->
+        <div th:each="team : ${teams}" class="fc" style="margin-bottom: 28px; padding: 28px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--line);">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <h3 th:text="${team.name}" style="margin: 0;">Team Name</h3>
+                        <a th:href="${team.repoUrl}" target="_blank" rel="noopener noreferrer" class="btn ghost sm" style="font-size: 12px; padding: 4px 10px;">
+                            Repository &rarr;
+                        </a>
+                    </div>
+                    <p style="color: var(--muted); font-size: 13.5px; margin-top: 6px;" th:text="${team.projectTitle} + ' — ' + ${team.description}">Project</p>
+                </div>
+
+                <!-- Live Computed Weighted Total -->
+                <div style="text-align: right; min-width: 160px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px;">
+                    <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);">Your Weighted Total</div>
+                    <div style="font-size: 26px; font-weight: 700; color: var(--acc2);">
+                        <span th:id="'total-' + ${team.id}" th:text="${teamTotals.get(team.id) != null ? #numbers.formatDecimal(teamTotals.get(team.id), 1, 2) : '0.00'}">0.00</span>
+                        <span style="font-size: 14px; font-weight: 500; color: var(--muted);">/ 100</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Scoring Inputs for Criteria -->
+            <div class="grid-2" style="margin-top: 20px;">
+                <div th:each="c : ${criteria}" style="background: rgba(255, 255, 255, 0.02); padding: 18px; border-radius: 12px; border: 1px solid var(--line);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                        <label th:for="'score-' + ${team.id} + '-' + ${c.id}" style="font-weight: 600; font-size: 13.5px; margin: 0; color: #E8E5F7;" th:text="${c.name} + ' (' + ${c.weight} + '%)'">Criterion</label>
+                        <span th:id="'status-' + ${team.id} + '-' + ${c.id}"></span>
+                    </div>
+
+                    <div style="display: flex; gap: 12px; align-items: center;">
+                        <input type="number" 
+                               class="score-input"
+                               th:id="'score-' + ${team.id} + '-' + ${c.id}"
+                               th:data-team-id="${team.id}"
+                               th:data-criterion-id="${c.id}"
+                               th:data-event-id="${event.id}"
+                               th:data-max-score="${c.maxScore}"
+                               step="0.5"
+                               min="0"
+                               th:max="${c.maxScore}"
+                               th:value="${scoreMap.get(team.id + '_' + c.id) != null ? scoreMap.get(team.id + '_' + c.id).value : ''}"
+                               placeholder="0"
+                               style="max-width: 110px; font-size: 18px; font-weight: 700; text-align: center;" />
+                        <span style="color: var(--muted); font-size: 13px;" th:text="'/ ' + ${c.maxScore} + ' max'">/ 10 max</span>
+                    </div>
+
+                    <div style="margin-top: 10px;">
+                        <input type="text"
+                               class="score-input"
+                               th:id="'comment-' + ${team.id} + '-' + ${c.id}"
+                               th:data-team-id="${team.id}"
+                               th:data-criterion-id="${c.id}"
+                               th:data-event-id="${event.id}"
+                               th:data-max-score="${c.maxScore}"
+                               th:value="${scoreMap.get(team.id + '_' + c.id) != null ? scoreMap.get(team.id + '_' + c.id).comment : ''}"
+                               placeholder="Feedback or rationale (optional)..."
+                               style="font-size: 13px; padding: 8px 12px;" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div th:if="${#lists.isEmpty(teams)}" class="fc" style="text-align: center; padding: 48px 24px;">
+            <p class="lead" style="margin: 0; font-size: 14px;">No participating teams have been assigned to your panel yet.</p>
+        </div>
+    </div>
+</div>
+
+</th:block>
+</body>
+</html>

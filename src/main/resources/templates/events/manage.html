@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: body(~{::content})}">
+<head><title>Manage Hackathon</title></head>
+<body>
+<th:block th:fragment="content">
+
+<div class="container">
+    <!-- Header & Lifecycle Banner -->
+    <div style="margin-bottom: 28px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
+            <div>
+                <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 6px;">
+                    <span th:replace="~{components :: statusBadge(${event.status})}"></span>
+                    <span class="tag p">Organizer Portal</span>
+                </div>
+                <h1 th:text="${event.title}">Event Title</h1>
+                <p class="text-muted">Lifecycle: <strong>DRAFT &rarr; REGISTRATION_OPEN &rarr; JUDGING &rarr; COMPLETED</strong></p>
+            </div>
+
+            <!-- Lifecycle Actions -->
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <!-- DRAFT -> REGISTRATION_OPEN -->
+                <form th:if="${event.status.name() == 'DRAFT'}" th:action="@{/events/{id}/status(id=${event.id})}" method="post">
+                    <input type="hidden" name="status" value="REGISTRATION_OPEN" />
+                    <button type="submit" class="btn">
+                        Open Registration
+                    </button>
+                </form>
+
+                <!-- REGISTRATION_OPEN -> JUDGING -->
+                <button th:if="${event.status.name() == 'REGISTRATION_OPEN'}" type="button" class="btn" onclick="openModal('modal-start-judging')">
+                    Start Judging Phase
+                </button>
+
+                <!-- JUDGING -> COMPLETED -->
+                <form th:if="${event.status.name() == 'JUDGING'}" th:action="@{/events/{id}/status(id=${event.id})}" method="post">
+                    <input type="hidden" name="status" value="COMPLETED" />
+                    <button type="submit" class="btn">
+                        Complete Hackathon
+                    </button>
+                </form>
+
+                <a th:href="@{/events/{id}/edit(id=${event.id})}" class="btn ghost">
+                    Edit Details
+                </a>
+                <a th:href="@{/events/{id}(id=${event.id})}" class="btn ghost">
+                    Public Hub
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="tabs">
+        <button class="tab-btn" data-tab="overview" th:classappend="${activeTab == 'overview' ? 'active' : ''}">Overview</button>
+        <button class="tab-btn" data-tab="teams" th:classappend="${activeTab == 'teams' ? 'active' : ''}">Teams (<span th:text="${#lists.size(teams)}">0</span>)</button>
+        <button class="tab-btn" data-tab="members" th:classappend="${activeTab == 'members' ? 'active' : ''}">Judges & Volunteers</button>
+        <button class="tab-btn" data-tab="rounds" th:classappend="${activeTab == 'rounds' ? 'active' : ''}">Rounds & Criteria</button>
+        <button class="tab-btn" data-tab="panels" th:classappend="${activeTab == 'panels' ? 'active' : ''}">Panels & Assignments</button>
+        <button class="tab-btn" data-tab="results" th:classappend="${activeTab == 'results' ? 'active' : ''}">Results & Qualification</button>
+    </div>
+
+    <!-- TAB 1: OVERVIEW -->
+    <div id="tab-overview" class="tab-content" th:classappend="${activeTab == 'overview' ? 'active' : ''}">
+        <div class="grid-3">
+            <div class="fc">
+                <span class="text-muted">Total Registered Teams</span>
+                <h2 style="margin: 8px 0;" th:text="${#lists.size(teams)}">0</h2>
+                <span class="tag" th:text="${#lists.size(teams.?[not disqualified])} + ' Active'">0 Active</span>
+            </div>
+            <div class="fc">
+                <span class="text-muted">Configured Rounds</span>
+                <h2 style="margin: 8px 0;" th:text="${#lists.size(rounds)}">0</h2>
+                <span class="text-muted" style="font-size: 12px;">Limit: 1-5 progressive rounds</span>
+            </div>
+            <div class="fc">
+                <span class="text-muted">Staff Members</span>
+                <h2 style="margin: 8px 0;" th:text="${#lists.size(members)}">0</h2>
+                <span class="text-muted" style="font-size: 12px;">Judges & Volunteers</span>
+            </div>
+        </div>
+
+        <div class="fc" style="margin-top: 20px;">
+            <h3>Event Description</h3>
+            <p class="sub" style="white-space: pre-line; margin-top: 10px; max-width: none;" th:text="${event.description}">Description</p>
+        </div>
+    </div>
+
+    <!-- TAB 2: TEAMS -->
+    <div id="tab-teams" class="tab-content" th:classappend="${activeTab == 'teams' ? 'active' : ''}">
+        <div class="fc">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+                <h3>Registered Teams</h3>
+                <input type="text" data-table-filter="table-teams" placeholder="Filter teams…" style="max-width: 260px;" />
+            </div>
+
+            <div th:if="${not #lists.isEmpty(teams)}" class="table-responsive">
+                <table id="table-teams">
+                    <thead>
+                        <tr>
+                            <th>Team</th>
+                            <th>Project</th>
+                            <th>Members</th>
+                            <th>Repo URL</th>
+                            <th>Check-In</th>
+                            <th>Status / Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="t : ${teams}">
+                            <td><strong th:text="${t.name}">Alpha</strong></td>
+                            <td th:text="${t.projectTitle}">Project Title</td>
+                            <td>
+                                <span th:each="m, iter : ${t.members}" th:text="${m.name} + (${!iter.last} ? ', ' : '')">Member</span>
+                            </td>
+                            <td>
+                                <a th:href="${t.repoUrl}" target="_blank" rel="noopener noreferrer" class="btn ghost sm" style="padding: 4px 10px;">
+                                    Repo &rarr;
+                                </a>
+                            </td>
+                            <td>
+                                <span th:if="${t.checkedIn}" class="tag">✓ Checked-In</span>
+                                <span th:if="${not t.checkedIn}" class="tag p">Pending</span>
+                            </td>
+                            <td>
+                                <div th:if="${t.disqualified}">
+                                    <span class="tag" style="background: rgba(255, 123, 138, 0.2); color: #FF7B8A;">Disqualified</span>
+                                    <p class="form-hint" style="color: #FF7B8A;" th:text="'Reason: ' + ${t.disqualifyReason}">Reason</p>
+                                    <form th:if="${event.status.name() != 'COMPLETED'}" th:action="@{/events/{id}/teams/{teamId}/reinstate(id=${event.id}, teamId=${t.id})}" method="post" style="margin-top: 6px;">
+                                        <button type="submit" class="btn ghost sm">Reinstate</button>
+                                    </form>
+                                </div>
+                                <div th:if="${not t.disqualified}">
+                                    <button th:if="${event.status.name() != 'COMPLETED'}" type="button" class="btn danger sm btn-disqualify" th:data-team-id="${t.id}" th:data-team-name="${t.name}">
+                                        Disqualify
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div th:if="${#lists.isEmpty(teams)}" class="text-muted" style="text-align: center; padding: 24px;">No teams registered yet.</div>
+        </div>
+    </div>
+
+    <!-- TAB 3: JUDGES & VOLUNTEERS -->
+    <div id="tab-members" class="tab-content" th:classappend="${activeTab == 'members' ? 'active' : ''}">
+        <div class="grid-2">
+            <!-- Add Member Form -->
+            <div class="fc">
+                <h3>Add Judge or Volunteer</h3>
+                <p class="text-muted" style="margin-bottom: 16px;">The user must already have an account on HackHub with this email.</p>
+
+                <form th:action="@{/events/{id}/members(id=${event.id})}" method="post">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+
+                    <div class="form-group">
+                        <label for="memberEmail">User Email</label>
+                        <input type="email" id="memberEmail" name="email" placeholder="judge@example.com" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label for="memberRole">Assigned Role</label>
+                        <select id="memberRole" name="role" required>
+                            <option value="JUDGE">Judge (scores teams in assigned panels)</option>
+                            <option value="VOLUNTEER">Volunteer (views schedule, manages check-ins)</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn" style="width: 100%;">
+                        + Add Member
+                    </button>
+                </form>
+            </div>
+
+            <!-- Current Members Table -->
+            <div class="fc">
+                <h3>Current Staff (<span th:text="${#lists.size(members)}">0</span>)</h3>
+                <div class="table-responsive" style="margin-top: 12px;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Role</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="m : ${members}">
+                                <td th:text="${m.user.name}">Alice</td>
+                                <td th:text="${m.user.email}">alice@test.com</td>
+                                <td>
+                                    <span class="tag" th:classappend="${m.role.name() == 'ORGANIZER' ? 'p' : ''}" th:text="${m.role}">Role</span>
+                                </td>
+                                <td>
+                                    <form th:if="${m.role.name() != 'ORGANIZER' and event.status.name() != 'COMPLETED'}" th:action="@{/events/{id}/members/{mId}/remove(id=${event.id}, mId=${m.id})}" method="post">
+                                        <button type="submit" class="btn danger sm" style="padding: 2px 8px;">Remove</button>
+                                    </form>
+                                    <span th:if="${m.role.name() == 'ORGANIZER'}" class="text-muted" style="font-size: 11px;">Owner</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 4: ROUNDS & CRITERIA -->
+    <div id="tab-rounds" class="tab-content" th:classappend="${activeTab == 'rounds' ? 'active' : ''}">
+        <!-- Add Round Form -->
+        <div class="fc" th:if="${#lists.size(rounds) < 5 and event.status.name() != 'COMPLETED'}">
+            <h3>Add Competition Round</h3>
+            <p class="text-muted" style="margin-bottom: 16px;">Define up to 5 progressive rounds. The final round will strictly enforce exactly one panel upon activation.</p>
+
+            <form th:action="@{/events/{id}/rounds(id=${event.id})}" method="post" style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap;">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+
+                <div class="form-group" style="flex: 2; margin-bottom: 0; min-width: 200px;">
+                    <label for="roundName">Round Name</label>
+                    <input type="text" id="roundName" name="name" placeholder="e.g. Preliminary Round, Grand Finals" required />
+                </div>
+
+                <div class="form-group" style="flex: 1; margin-bottom: 0; min-width: 150px;">
+                    <label for="advancePerPanel">Advance Top N / Panel</label>
+                    <input type="number" id="advancePerPanel" name="advancePerPanel" value="2" min="1" max="50" required />
+                </div>
+
+                <button type="submit" class="btn" style="height: 44px;">
+                    + Add Round
+                </button>
+            </form>
+        </div>
+
+        <!-- List of Rounds and Criteria -->
+        <div th:each="r : ${rounds}" class="fc" style="margin-top: 20px;">
+            <div class="card-header">
+                <div>
+                    <h3 style="margin-bottom: 4px;" th:text="'Round ' + ${r.number} + ': ' + ${r.name}">Round 1</h3>
+                    <p class="text-muted" style="font-size: 13px;" th:text="'Advance top ' + ${r.advancePerPanel} + ' per panel • Status: ' + ${r.status}">Settings</p>
+                </div>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <span class="tag" th:classappend="${r.status.name() == 'ACTIVE' ? '' : 'p'}" th:text="${r.status}">DRAFT</span>
+
+                    <!-- Activate Button -->
+                    <form th:if="${r.status.name() == 'DRAFT' and event.status.name() == 'JUDGING'}" th:action="@{/events/{id}/rounds/{rId}/activate(id=${event.id}, rId=${r.id})}" method="post">
+                        <button type="submit" class="btn sm">Activate Round</button>
+                    </form>
+
+                    <!-- Close Button -->
+                    <button th:if="${r.status.name() == 'ACTIVE'}" type="button" class="btn danger sm btn-close-round" th:data-round-id="${r.id}" th:data-round-name="${r.name}">
+                        Close Round
+                    </button>
+                </div>
+            </div>
+
+            <!-- Criteria Section -->
+            <div style="margin-top: 16px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <h4>Evaluation Criteria</h4>
+                    <span class="tag" th:text="'Total Weight: ' + ${#aggregates.sum(r.criteria.![weight]) != null ? #aggregates.sum(r.criteria.![weight]) : 0} + ' / 100%'">100%</span>
+                </div>
+
+                <div th:if="${not #lists.isEmpty(r.criteria)}" class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Criterion Name</th>
+                                <th>Max Score</th>
+                                <th>Weight (%)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="c : ${r.criteria}">
+                                <td th:text="${c.name}">Innovation</td>
+                                <td th:text="${c.maxScore} + ' pts'">10 pts</td>
+                                <td th:text="${c.weight} + '%'">40%</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Add Criterion Form -->
+                <div th:if="${r.status.name() != 'CLOSED'}" style="margin-top: 16px; padding: 16px; background: rgba(12, 10, 31, 0.6); border-radius: 12px; border: 1px dashed var(--line);">
+                    <h5 style="margin-bottom: 12px; font-size: 14px; color: #fff;">Add Criterion to Round</h5>
+                    <form th:action="@{/events/{id}/rounds/{rId}/criteria(id=${event.id}, rId=${r.id})}" method="post" style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap;">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+
+                        <div class="form-group" style="flex: 2; margin-bottom: 0; min-width: 180px;">
+                            <label>Name</label>
+                            <input type="text" name="name" placeholder="e.g. Technical Depth" required />
+                        </div>
+
+                        <div class="form-group" style="flex: 1; margin-bottom: 0; min-width: 100px;">
+                            <label>Max Score</label>
+                            <input type="number" name="maxScore" value="10" min="1" max="1000" required />
+                        </div>
+
+                        <div class="form-group" style="flex: 1; margin-bottom: 0; min-width: 100px;">
+                            <label>Weight (%)</label>
+                            <input type="number" name="weight" placeholder="40" min="1" max="100" required />
+                        </div>
+
+                        <button type="submit" class="btn ghost sm" style="height: 42px;">+ Add Criterion</button>
+                    </form>
+                    <p class="form-hint">Weights must sum to 100% to activate. Criteria permanently lock once the first score is submitted.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 5: PANELS & ASSIGNMENTS -->
+    <div id="tab-panels" class="tab-content" th:classappend="${activeTab == 'panels' ? 'active' : ''}">
+        <div th:each="r : ${rounds}" class="fc" style="margin-bottom: 24px;">
+            <div class="card-header">
+                <div>
+                    <h3 th:text="'Round ' + ${r.number} + ' Panels: ' + ${r.name}">Round 1 Panels</h3>
+                    <p class="text-muted" style="font-size: 13px;">Assign judges and teams. Deterministic auto-balance balances teams round-robin.</p>
+                </div>
+                <div style="display: flex; gap: 10px;" th:if="${r.status.name() != 'CLOSED'}">
+                    <form th:action="@{/events/{id}/rounds/{rId}/auto-balance(id=${event.id}, rId=${r.id})}" method="post">
+                        <button type="submit" class="btn ghost sm">Auto-Balance Teams</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Create Panel Form -->
+            <div th:if="${r.status.name() != 'CLOSED'}" style="margin-bottom: 20px;">
+                <form th:action="@{/events/{id}/rounds/{rId}/panels(id=${event.id}, rId=${r.id})}" method="post" style="display: flex; gap: 10px; max-width: 450px;">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                    <input type="text" name="name" placeholder="New Panel Name (e.g. Panel Alpha)" required />
+                    <button type="submit" class="btn sm">+ Panel</button>
+                </form>
+            </div>
+
+            <!-- Panels List -->
+            <div class="grid-2" th:if="${not #lists.isEmpty(r.panels)}">
+                <div th:each="p : ${r.panels}" class="fc" style="background: rgba(12, 10, 31, 0.6);">
+                    <h4 style="color: var(--acc2);" th:text="${p.name}">Panel Alpha</h4>
+                    
+                    <!-- Judges in Panel -->
+                    <div style="margin-top: 14px;">
+                        <span class="text-muted" style="font-size: 11px; font-weight: 700; text-transform: uppercase;">Assigned Judges:</span>
+                        <ul style="list-style: none; margin: 8px 0; padding: 0;">
+                            <li th:each="pj : ${p.panelJudges}" style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0;">
+                                <span th:text="${pj.judgeMember.user.name}">Judge Name</span>
+                                <form th:if="${r.status.name() != 'CLOSED'}" th:action="@{/events/{id}/rounds/{rId}/panels/{pId}/judges/{jId}/remove(id=${event.id}, rId=${r.id}, pId=${p.id}, jId=${pj.judgeMember.id})}" method="post">
+                                    <button type="submit" class="btn danger sm" style="padding: 2px 6px; font-size: 11px;">x</button>
+                                </form>
+                            </li>
+                            <li th:if="${#lists.isEmpty(p.panelJudges)}" class="text-muted" style="font-size: 12px;">No judges assigned</li>
+                        </ul>
+
+                        <!-- Assign Judge Form -->
+                        <form th:if="${r.status.name() != 'CLOSED'}" th:action="@{/events/{id}/rounds/{rId}/panels/{pId}/judges(id=${event.id}, rId=${r.id}, pId=${p.id})}" method="post" style="display: flex; gap: 6px; margin-top: 8px;">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                            <select name="judgeMemberId" required style="font-size: 12px; padding: 6px;">
+                                <option value="" disabled selected>Select Judge</option>
+                                <option th:each="m : ${members}" th:if="${m.role.name() == 'JUDGE'}" th:value="${m.id}" th:text="${m.user.name}"></option>
+                            </select>
+                            <button type="submit" class="btn ghost sm" style="padding: 6px 10px;">+ Judge</button>
+                        </form>
+                    </div>
+
+                    <!-- Teams in Panel -->
+                    <div style="margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px;">
+                        <span class="text-muted" style="font-size: 11px; font-weight: 700; text-transform: uppercase;">Assigned Teams:</span>
+                        <ul style="list-style: none; margin: 8px 0; padding: 0;">
+                            <li th:each="pt : ${p.panelTeams}" style="display: flex; justify-content: space-between; align-items: center; padding: 4px 0;">
+                                <span th:text="${pt.team.name}">Team Name</span>
+                                <form th:if="${r.status.name() != 'CLOSED'}" th:action="@{/events/{id}/rounds/{rId}/panels/{pId}/teams/{tId}/remove(id=${event.id}, rId=${r.id}, pId=${p.id}, tId=${pt.team.id})}" method="post">
+                                    <button type="submit" class="btn danger sm" style="padding: 2px 6px; font-size: 11px;">x</button>
+                                </form>
+                            </li>
+                            <li th:if="${#lists.isEmpty(p.panelTeams)}" class="text-muted" style="font-size: 12px;">No teams assigned</li>
+                        </ul>
+
+                        <!-- Assign Single Team Form -->
+                        <form th:if="${r.status.name() != 'CLOSED'}" th:action="@{/events/{id}/rounds/{rId}/panels/{pId}/teams(id=${event.id}, rId=${r.id}, pId=${p.id})}" method="post" style="display: flex; gap: 6px; margin-top: 8px;">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                            <select name="teamId" required style="font-size: 12px; padding: 6px;">
+                                <option value="" disabled selected>Select Team</option>
+                                <option th:each="t : ${teams}" th:if="${not t.disqualified}" th:value="${t.id}" th:text="${t.name}"></option>
+                            </select>
+                            <button type="submit" class="btn ghost sm" style="padding: 6px 10px;">+ Team</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div th:if="${#lists.isEmpty(r.panels)}" class="text-muted" style="padding: 16px 0;">
+                No panels created yet for this round.
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 6: RESULTS & QUALIFICATION -->
+    <div id="tab-results" class="tab-content" th:classappend="${activeTab == 'results' ? 'active' : ''}">
+        <div th:each="r : ${rounds}" class="fc" style="margin-bottom: 24px;">
+            <div class="card-header">
+                <div>
+                    <h3 th:text="'Round ' + ${r.number} + ' Results: ' + ${r.name}">Round 1 Results</h3>
+                    <p class="text-muted" style="font-size: 13px;">Review per-panel rankings and qualification cutoffs.</p>
+                </div>
+                <!-- Advance Top N form -->
+                <form th:if="${r.status.name() == 'CLOSED' and event.status.name() != 'COMPLETED'}" th:action="@{/events/{id}/rounds/{rId}/advance(id=${event.id}, rId=${r.id})}" method="post" style="display: flex; gap: 8px; align-items: center;">
+                    <span class="text-muted" style="font-size: 12px;">Advance Top:</span>
+                    <input type="number" name="advanceCount" th:value="${r.advancePerPanel}" min="1" max="20" style="width: 70px; padding: 6px;" />
+                    <button type="submit" class="btn sm">Apply Cutoff</button>
+                </form>
+            </div>
+
+            <!-- Panel Results Tables -->
+            <div th:each="p : ${r.panels}" style="margin-top: 16px;">
+                <h4 style="color: var(--acc2); margin-bottom: 8px;" th:text="${p.name}">Panel Alpha</h4>
+                
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Team Name</th>
+                                <th>Weighted Average</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="pt, ptStat : ${p.panelTeams}">
+                                <td th:text="${ptStat.count}">1</td>
+                                <td th:text="${pt.team.name}">Team Name</td>
+                                <td>
+                                    <span th:if="${pt.team.disqualified}" class="text-muted">-</span>
+                                    <strong th:if="${not pt.team.disqualified}">Calculated on Close</strong>
+                                </td>
+                                <td>
+                                    <span th:if="${pt.team.disqualified}" class="tag" style="background: rgba(255, 123, 138, 0.2); color: #FF7B8A;">Disqualified</span>
+                                    <span th:if="${not pt.team.disqualified and r.status.name() == 'CLOSED'}" class="tag">Scored</span>
+                                    <span th:if="${not pt.team.disqualified and r.status.name() != 'CLOSED'}" class="tag p">Active</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div th:if="${event.status.name() == 'JUDGING' or event.status.name() == 'COMPLETED'}" style="margin-top: 24px; text-align: center;">
+            <a th:href="@{/events/{id}/leaderboard(id=${event.id})}" class="btn lg">
+                Open Official Leaderboard &rarr;
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 1: Confirm Start Judging -->
+<div id="modal-start-judging" class="modal-backdrop">
+    <div class="mbox">
+        <button type="button" class="x" onclick="closeModal('modal-start-judging')">&times;</button>
+        <h3>Start Judging Phase</h3>
+        <p class="text-muted" style="margin: 12px 0 20px 0;">Moving to the <strong>JUDGING</strong> phase will lock all registered teams permanently. Participants will no longer be able to create or edit teams.</p>
+        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+            <button type="button" class="btn ghost" onclick="closeModal('modal-start-judging')">Cancel</button>
+            <form th:action="@{/events/{id}/status(id=${event.id})}" method="post">
+                <input type="hidden" name="status" value="JUDGING" />
+                <button type="submit" class="btn">Confirm & Start Judging</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 2: Close Round Confirmation -->
+<div id="modal-close-round" class="modal-backdrop">
+    <div class="mbox">
+        <button type="button" class="x" onclick="closeModal('modal-close-round')">&times;</button>
+        <h3>Close Round</h3>
+        <p id="close-round-text" class="text-muted" style="margin: 12px 0 20px 0;">Closing this round requires that every judge has scored every assigned team on all criteria.</p>
+        <form id="form-close-round" method="post" action="">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                <button type="button" class="btn ghost" onclick="closeModal('modal-close-round')">Cancel</button>
+                <button type="submit" class="btn danger">Confirm & Close Round</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 3: Disqualify Team -->
+<div id="modal-disqualify" class="modal-backdrop">
+    <div class="mbox">
+        <button type="button" class="x" onclick="closeModal('modal-disqualify')">&times;</button>
+        <h3>Disqualify Team</h3>
+        <p id="disqualify-team-text" class="text-muted" style="margin: 8px 0 16px 0;">Enter the mandatory reason for disqualifying this team.</p>
+        <form id="form-disqualify" method="post" action="">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+            <div class="form-group">
+                <label for="disqualifyReasonInput">Reason</label>
+                <textarea id="disqualifyReasonInput" name="reason" placeholder="e.g. Plagiarism or code of conduct violation" required></textarea>
+            </div>
+            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                <button type="button" class="btn ghost" onclick="closeModal('modal-disqualify')">Cancel</button>
+                <button type="submit" class="btn danger">Confirm Disqualification</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script th:inline="javascript">
+/*<![CDATA[*/
+document.addEventListener('DOMContentLoaded', () => {
+    const eventId = /*[[${event.id}]]*/ 1;
+
+    document.querySelectorAll('.btn-close-round').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const roundId = btn.getAttribute('data-round-id');
+            const roundName = btn.getAttribute('data-round-name');
+            document.getElementById('close-round-text').textContent = 'Are you sure you want to close ' + roundName + '? All judges must have submitted all scores.';
+            document.getElementById('form-close-round').action = '/events/' + eventId + '/rounds/' + roundId + '/close';
+            openModal('modal-close-round');
+        });
+    });
+
+    document.querySelectorAll('.btn-disqualify').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const teamId = btn.getAttribute('data-team-id');
+            const teamName = btn.getAttribute('data-team-name');
+            document.getElementById('disqualify-team-text').textContent = 'Please specify the reason for disqualifying "' + teamName + '". This team will be excluded from panels and rankings.';
+            document.getElementById('form-disqualify').action = '/events/' + eventId + '/teams/' + teamId + '/disqualify';
+            openModal('modal-disqualify');
+        });
+    });
+});
+/*]]>*/
+</script>
+
+</th:block>
+</body>
+</html>

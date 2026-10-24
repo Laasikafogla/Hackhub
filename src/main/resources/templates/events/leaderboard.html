@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: body(~{::content})}">
+<head><title>Official Leaderboard – HackHub</title></head>
+<body>
+<th:block th:fragment="content">
+
+<div class="container" id="live-leaderboard-container" th:data-event-id="${leaderboard.eventId}">
+    <div style="margin-bottom: 32px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
+            <div>
+                <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 8px;">
+                    <div class="tag p"><span>🏆</span> Standings & Results</div>
+                    <span th:if="${leaderboard.eventStatus == 'JUDGING'}" class="tag" style="background: rgba(168, 139, 255, 0.15); color: #C4B5FF; border-color: rgba(168, 139, 255, 0.3);">
+                        Live Scoring Stream
+                    </span>
+                    <span th:if="${leaderboard.eventStatus == 'COMPLETED'}" class="tag" style="background: rgba(144, 255, 203, 0.15); color: #90FFCB; border-color: rgba(144, 255, 203, 0.3);">
+                        Final Certified Results
+                    </span>
+                </div>
+                <h1 th:text="${leaderboard.eventTitle}" style="font-size: clamp(28px, 4vw, 42px); margin-bottom: 4px;">Event Title</h1>
+                <p class="lead" style="text-align: left; margin: 0; font-size: 14px;">Ranked by mean weighted panel average scores with deterministic tie-breaks.</p>
+            </div>
+
+            <div>
+                <a th:href="@{/events/{id}(id=${leaderboard.eventId})}" class="btn ghost">
+                    &larr; Back to Event Hub
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Summary KPI Cards -->
+    <div class="grid-4" style="margin-bottom: 32px;">
+        <div class="fc" style="padding: 20px;">
+            <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);">Grand Champion</div>
+            <div style="font-size: 20px; font-weight: 700; color: #FBBF24; margin-top: 6px;" th:text="${leaderboard.summary.winnerName != null ? leaderboard.summary.winnerName : 'TBD'}">Winner</div>
+        </div>
+        <div class="fc" style="padding: 20px;">
+            <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);">Highest Weighted Score</div>
+            <div style="font-size: 20px; font-weight: 700; color: var(--acc2); margin-top: 6px;" th:text="${leaderboard.summary.highestScore} + ' / 100'">0.0</div>
+        </div>
+        <div class="fc" style="padding: 20px;">
+            <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);">Average Score</div>
+            <div style="font-size: 20px; font-weight: 700; color: #FFFFFF; margin-top: 6px;" th:text="${leaderboard.summary.averageScore}">0.0</div>
+        </div>
+        <div class="fc" style="padding: 20px;">
+            <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);">Participating Teams</div>
+            <div style="font-size: 20px; font-weight: 700; color: #FFFFFF; margin-top: 6px;" th:text="${leaderboard.summary.totalTeams} + ' (' + ${leaderboard.summary.disqualifiedCount} + ' Disq)'">0</div>
+        </div>
+    </div>
+
+    <!-- Top-3 CSS Podium (If available) -->
+    <div th:if="${leaderboard.podium != null and not #lists.isEmpty(leaderboard.podium)}" class="podium-wrapper" style="display: flex; justify-content: center; align-items: flex-end; gap: 18px; margin: 40px auto 48px; max-width: 720px;">
+        <!-- 2nd Place -->
+        <div th:if="${#lists.size(leaderboard.podium) >= 2}" class="podium-step podium-step-2" style="flex: 1; text-align: center;">
+            <div style="font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #C4B5FF;" th:text="${leaderboard.podium[1].teamName}">Team 2</div>
+            <div class="fc" style="background: rgba(196, 181, 255, 0.08); border-color: rgba(196, 181, 255, 0.25); height: 160px; display: flex; flex-direction: column; justify-content: center; align-items: center; border-radius: 16px;">
+                <div style="font-size: 32px; font-weight: 700; color: #C4B5FF;">2</div>
+                <div style="font-size: 18px; font-weight: 700; color: #fff;" th:text="${leaderboard.podium[1].weightedAvg}">85.0</div>
+                <div class="tag" style="margin-top: 8px; font-size: 11px;">Silver</div>
+            </div>
+        </div>
+
+        <!-- 1st Place (Winner) -->
+        <div th:if="${#lists.size(leaderboard.podium) >= 1}" class="podium-step podium-step-1" style="flex: 1.2; text-align: center;">
+            <div style="font-size: 24px; margin-bottom: 2px;">👑</div>
+            <div style="font-size: 16px; font-weight: 700; margin-bottom: 8px; color: #FBBF24;" th:text="${leaderboard.podium[0].teamName}">Champion</div>
+            <div class="fc" style="background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.4); height: 210px; display: flex; flex-direction: column; justify-content: center; align-items: center; border-radius: 16px;">
+                <div style="font-size: 44px; font-weight: 800; color: #FBBF24;">1</div>
+                <div style="font-size: 22px; font-weight: 800; color: #fff;" th:text="${leaderboard.podium[0].weightedAvg}">95.0</div>
+                <div class="tag p" style="margin-top: 10px; font-size: 12px; background: rgba(251, 191, 36, 0.2); color: #FBBF24; border-color: rgba(251, 191, 36, 0.4);">Gold Winner</div>
+            </div>
+        </div>
+
+        <!-- 3rd Place -->
+        <div th:if="${#lists.size(leaderboard.podium) >= 3}" class="podium-step podium-step-3" style="flex: 1; text-align: center;">
+            <div style="font-size: 14px; font-weight: 600; margin-bottom: 8px; color: #CD7F32;" th:text="${leaderboard.podium[2].teamName}">Team 3</div>
+            <div class="fc" style="background: rgba(205, 127, 50, 0.08); border-color: rgba(205, 127, 50, 0.25); height: 130px; display: flex; flex-direction: column; justify-content: center; align-items: center; border-radius: 16px;">
+                <div style="font-size: 28px; font-weight: 700; color: #CD7F32;">3</div>
+                <div style="font-size: 18px; font-weight: 700; color: #fff;" th:text="${leaderboard.podium[2].weightedAvg}">78.0</div>
+                <div class="tag" style="margin-top: 8px; font-size: 11px;">Bronze</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chart.js Score Distribution Chart -->
+    <div class="fc" style="margin-bottom: 32px; padding: 28px;" th:if="${leaderboard.chartScores != null and not #lists.isEmpty(leaderboard.chartScores)}">
+        <h3 style="margin-bottom: 4px;">Score Comparison</h3>
+        <p class="lead" style="text-align: left; margin: 0 0 20px 0; font-size: 13.5px;">Aggregated weighted average scores across participating finalists.</p>
+        <div style="position: relative; height: 320px; width: 100%;">
+            <canvas id="leaderboardChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Full Ranked Table of Final Round Results -->
+    <div class="fc" style="margin-bottom: 32px; padding: 28px;">
+        <h3 style="margin-bottom: 4px;">Final Standings</h3>
+        <p class="lead" style="text-align: left; margin: 0 0 20px 0; font-size: 13.5px;">Rankings with tie-breaking rules applied. Individual judge scores remain confidential.</p>
+
+        <div th:if="${not #lists.isEmpty(leaderboard.finalRankings)}" class="table-responsive">
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="border-bottom: 1px solid var(--line); text-align: left; font-size: 12px; color: var(--muted); text-transform: uppercase;">
+                        <th style="padding: 10px 14px;">Rank</th>
+                        <th style="padding: 10px 14px;">Team Name</th>
+                        <th style="padding: 10px 14px;">Project Title</th>
+                        <th style="padding: 10px 14px;">Panel</th>
+                        <th style="padding: 10px 14px;">Weighted Average</th>
+                        <th style="padding: 10px 14px; text-align: right;">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="entry : ${leaderboard.finalRankings}" style="border-bottom: 1px solid rgba(255, 255, 255, 0.04); font-size: 14px;">
+                        <td style="padding: 12px 14px;">
+                            <strong th:if="${entry.overallRank != null}" th:text="'#' + ${entry.overallRank}" style="color: var(--acc2);">#1</strong>
+                            <span th:if="${entry.overallRank == null}" style="color: var(--muted);">-</span>
+                        </td>
+                        <td style="padding: 12px 14px;">
+                            <a th:href="@{/events/{id}/teams/{teamId}(id=${leaderboard.eventId}, teamId=${entry.teamId})}" style="font-weight: 600; color: #fff; text-decoration: none;" th:text="${entry.teamName}">Team</a>
+                        </td>
+                        <td style="padding: 12px 14px; color: var(--muted);" th:text="${entry.projectTitle}">Project Title</td>
+                        <td style="padding: 12px 14px; color: var(--muted);" th:text="${entry.panelName}">Panel 1</td>
+                        <td style="padding: 12px 14px;">
+                            <strong th:if="${entry.weightedAvg != null}" th:id="'rank-score-' + ${entry.teamId}" th:text="${#numbers.formatDecimal(entry.weightedAvg, 1, 2)}" style="font-size: 15px; color: #fff;">92.50</strong>
+                            <span th:if="${entry.weightedAvg == null}" style="color: var(--muted);">-</span>
+                        </td>
+                        <td style="padding: 12px 14px; text-align: right;">
+                            <span th:if="${entry.status == 'QUALIFIED'}" class="tag" style="background: rgba(144, 255, 203, 0.15); color: #90FFCB; border-color: rgba(144, 255, 203, 0.3);">✓ Qualified</span>
+                            <span th:if="${entry.status == 'ELIMINATED'}" class="tag" style="background: rgba(255, 255, 255, 0.05); color: var(--muted); border-color: var(--line);">- Eliminated</span>
+                            <span th:if="${entry.status == 'DISQUALIFIED'}" class="tag" style="background: rgba(255, 123, 138, 0.15); color: #FF7B8A; border-color: rgba(255, 123, 138, 0.3);">
+                                🚫 Disqualified
+                            </span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div th:if="${#lists.isEmpty(leaderboard.finalRankings)}" style="text-align: center; padding: 32px 0; color: var(--muted); font-size: 14px;">
+            Round results have not been finalized yet.
+        </div>
+    </div>
+
+    <!-- Earlier Round Eliminations (if multi-round) -->
+    <div class="fc" th:if="${not #lists.isEmpty(leaderboard.earlierEliminations)}" style="padding: 28px;">
+        <h3 style="margin-bottom: 4px;">Preliminary Round Eliminations</h3>
+        <p class="lead" style="text-align: left; margin: 0 0 20px 0; font-size: 13.5px;">Teams eliminated in earlier phases ordered by highest round reached.</p>
+
+        <div class="table-responsive">
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="border-bottom: 1px solid var(--line); text-align: left; font-size: 12px; color: var(--muted); text-transform: uppercase;">
+                        <th style="padding: 10px 14px;">Team</th>
+                        <th style="padding: 10px 14px;">Eliminated in Phase</th>
+                        <th style="padding: 10px 14px;">Panel</th>
+                        <th style="padding: 10px 14px; text-align: right;">Round Weighted Score</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="elim : ${leaderboard.earlierEliminations}" style="border-bottom: 1px solid rgba(255, 255, 255, 0.04); font-size: 13.5px;">
+                        <td style="padding: 12px 14px;">
+                            <a th:href="@{/events/{id}/teams/{teamId}(id=${leaderboard.eventId}, teamId=${elim.teamId})}" style="font-weight: 500; color: #fff; text-decoration: none;" th:text="${elim.teamName}">Team</a>
+                        </td>
+                        <td style="padding: 12px 14px; color: var(--muted);" th:text="'Round ' + ${elim.roundNumber} + ' (' + ${elim.roundName} + ')'">Round 1</td>
+                        <td style="padding: 12px 14px; color: var(--muted);" th:text="${elim.panelName}">Panel Beta</td>
+                        <td style="padding: 12px 14px; text-align: right; color: var(--acc2); font-weight: 600;" th:text="${elim.weightedAvg != null ? #numbers.formatDecimal(elim.weightedAvg, 1, 2) : '-'}">72.00</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Chart.js Initialization Script -->
+    <script th:inline="javascript" th:if="${leaderboard.chartScores != null and not #lists.isEmpty(leaderboard.chartScores)}">
+        /*<![CDATA[*/
+        document.addEventListener('DOMContentLoaded', () => {
+            const ctx = document.getElementById('leaderboardChart');
+            if (ctx) {
+                const labels = /*[[${leaderboard.chartLabels}]]*/ [];
+                const scores = /*[[${leaderboard.chartScores}]]*/ [];
+
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Weighted Average Score',
+                            data: scores,
+                            backgroundColor: 'rgba(97, 75, 255, 0.65)',
+                            borderColor: '#A88BFF',
+                            borderWidth: 1,
+                            borderRadius: 8
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                max: 100,
+                                grid: { color: 'rgba(255, 255, 255, 0.06)' },
+                                ticks: { color: '#8F8BA8', font: { family: 'Plus Jakarta Sans' } }
+                            },
+                            x: {
+                                grid: { display: false },
+                                ticks: { color: '#E8E5F7', font: { family: 'Plus Jakarta Sans' } }
+                            }
+                        },
+                        plugins: {
+                            legend: { display: false }
+                        }
+                    }
+                });
+            }
+        });
+        /*]]>*/
+    </script>
+</div>
+
+</th:block>
+</body>
+</html>

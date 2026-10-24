@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:replace="~{layout :: body(~{::content})}">
+<head><title>Event Detail</title></head>
+<body>
+<th:block th:fragment="content">
+
+<div class="container">
+    <div style="margin-bottom: 32px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
+            <div>
+                <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 8px;">
+                    <span th:replace="~{components :: statusBadge(${event.status})}"></span>
+                    <span th:if="${userRole != null}" class="tag p" th:text="'Your role: ' + ${userRole}">Role</span>
+                </div>
+                <h1 th:text="${event.title}">Hackathon Title</h1>
+                <p class="text-muted" th:text="'Organized by ' + ${event.createdBy.name} + ' • Created on ' + ${#temporals.format(event.createdAt, 'MMM dd, yyyy')}">Metadata</p>
+            </div>
+
+            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                <!-- Organizer CTA -->
+                <a th:if="${userRole != null and userRole.name() == 'ORGANIZER'}" th:href="@{/events/{id}/manage(id=${event.id})}" class="btn">
+                    Manage Hackathon
+                </a>
+
+                <!-- Participant Registration CTA -->
+                <a th:if="${event.status.name() == 'REGISTRATION_OPEN' and userTeam == null and (userRole == null or userRole.name() == 'PARTICIPANT')}" th:href="@{/events/{id}/teams/new(id=${event.id})}" class="btn lg">
+                    Register Team
+                </a>
+
+                <a th:if="${userTeam != null}" th:href="@{/events/{id}/teams/{teamId}(id=${event.id}, teamId=${userTeam.id})}" class="btn ghost">
+                    View My Team (<span th:text="${userTeam.name}">Team</span>)
+                </a>
+
+                <!-- Leaderboard CTA -->
+                <a th:if="${event.status.name() == 'COMPLETED' or (userRole != null and userRole.name() == 'ORGANIZER' and event.status.name() == 'JUDGING')}" th:href="@{/events/{id}/leaderboard(id=${event.id})}" class="btn ghost">
+                    View Leaderboard &rarr;
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Description Card -->
+    <div class="fc" style="margin-bottom: 24px;">
+        <h3>About the Event</h3>
+        <p class="sub" style="white-space: pre-line; margin-top: 12px; max-width: none;" th:text="${event.description}">Description text goes here</p>
+    </div>
+
+    <!-- Competition Structure & Rounds -->
+    <div class="fc" style="margin-bottom: 24px;">
+        <h3>Competition Structure</h3>
+        <p class="text-muted" style="margin-bottom: 16px;">This hackathon features <span th:text="${#lists.size(rounds)}">0</span> round(s) with deterministic panel distribution and fixed criteria.</p>
+
+        <div th:if="${not #lists.isEmpty(rounds)}" class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Round #</th>
+                        <th>Name</th>
+                        <th>Status</th>
+                        <th>Advancement</th>
+                        <th>Criteria</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="r : ${rounds}">
+                        <td th:text="'Round ' + ${r.number}">Round 1</td>
+                        <td th:text="${r.name}">Preliminary</td>
+                        <td>
+                            <span class="tag" th:classappend="${r.status.name() == 'ACTIVE' ? '' : 'p'}" th:text="${r.status}">Status</span>
+                        </td>
+                        <td th:text="'Top ' + ${r.advancePerPanel} + ' per panel'">Top 2</td>
+                        <td th:text="${#lists.size(r.criteria)} + ' criteria (' + ${#aggregates.sum(r.criteria.![weight]) != null ? #aggregates.sum(r.criteria.![weight]) : 0} + '%)'">Criteria</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div th:if="${#lists.isEmpty(rounds)}" class="text-muted">
+            The organizer has not yet configured the rounds for this hackathon.
+        </div>
+    </div>
+
+    <!-- Registered Teams Section -->
+    <div class="fc">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <h3>Registered Teams (<span th:text="${#lists.size(teams)}">0</span>)</h3>
+        </div>
+
+        <div th:if="${not #lists.isEmpty(teams)}" class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Team Name</th>
+                        <th>Project Title</th>
+                        <th>Members</th>
+                        <th>Repository</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="t : ${teams}">
+                        <td>
+                            <a th:href="@{/events/{id}/teams/{teamId}(id=${event.id}, teamId=${t.id})}" style="font-weight: 600; color: #fff;" th:text="${t.name}">Team Alpha</a>
+                        </td>
+                        <td th:text="${t.projectTitle}">Project Title</td>
+                        <td th:text="${#lists.size(t.members)} + ' member(s)'">2 members</td>
+                        <td>
+                            <a th:href="${t.repoUrl}" target="_blank" rel="noopener noreferrer" class="btn ghost sm" style="padding: 4px 10px;">
+                                Repo &rarr;
+                            </a>
+                        </td>
+                        <td>
+                            <span th:if="${t.disqualified}" class="tag" style="background: rgba(255, 123, 138, 0.2); color: #FF7B8A;">
+                                Disqualified
+                            </span>
+                            <span th:if="${not t.disqualified and t.checkedIn}" class="tag">
+                                ✓ Checked-In
+                            </span>
+                            <span th:if="${not t.disqualified and not t.checkedIn}" class="tag p">
+                                Registered
+                            </span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div th:if="${#lists.isEmpty(teams)}" class="text-muted" style="text-align: center; padding: 24px;">
+            Registration is currently open. Be the first team to enter!
+        </div>
+    </div>
+</div>
+
+</th:block>
+</body>
+</html>

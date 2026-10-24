@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" th:fragment="body(content)">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${pageTitle != null ? pageTitle + ' – HackHub' : 'HackHub – The All-In-One Hackathon Software'}">HackHub</title>
+    
+    <!-- CSRF Meta Tags -->
+    <meta name="_csrf" th:content="${_csrf != null ? _csrf.token : ''}" />
+    <meta name="_csrf_header" th:content="${_csrf != null ? _csrf.headerName : ''}" />
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- HackHub Calibrated Stylesheet -->
+    <link rel="stylesheet" th:href="@{/css/hackhub.css}">
+
+    <!-- Lucide Icons & Chart.js CDNs -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <!-- Canvas starfield & Mouse glowing spotlight -->
+    <canvas id="stars"></canvas>
+    <div class="spot" id="spot"></div>
+
+    <!-- Sticky Navigation Header -->
+    <header id="top">
+        <a th:href="@{/}" class="logo">
+            <i><svg viewBox="0 0 16 16" fill="#fff"><path d="M8 0l2 6-2 2-2-2zM8 16l-2-6 2-2 2 2zM0 8l6-2 2 2-2 2zM16 8l-6 2-2-2 2-2z"/></svg></i>
+            <span>HackHub</span>
+        </a>
+
+        <!-- Navigation Menu (Center Capsule) -->
+        <nav id="nav">
+            <a th:href="@{/#features}">Explore</a>
+            <a th:href="@{/#events}">Events</a>
+            <a th:href="@{/#events}">Schedule</a>
+            <a th:href="@{/#events}">Leaderboard</a>
+            <a th:href="@{/#features}">Rules</a>
+            <a th:href="@{/#contact}">Contact</a>
+            <a th:href="@{/my-events}" sec:authorize="isAuthenticated()">My Events</a>
+        </nav>
+
+        <!-- Header Auth Actions (Right) -->
+        <div style="display: flex; align-items: center;">
+            <th:block sec:authorize="isAnonymous()">
+                <a th:href="@{/login}" class="header-login-link">Login</a>
+                <a th:href="@{/register}" class="btn">Create Account</a>
+            </th:block>
+
+            <th:block sec:authorize="isAuthenticated()">
+                <a th:href="@{/events/new}" class="btn sm" style="margin-right: 12px;">+ Host Event</a>
+                <form th:action="@{/logout}" method="post" style="display: inline; margin: 0;">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                    <button type="submit" class="btn ghost sm">Log Out</button>
+                </form>
+            </th:block>
+
+            <button class="burger" id="burger" aria-label="Toggle menu" aria-expanded="false" style="margin-left: 12px;">☰</button>
+        </div>
+    </header>
+
+    <!-- Global Flash Alerts -->
+    <div style="max-width: 1100px; margin: 90px auto 0; padding: 0 24px;" th:if="${successMessage != null || errorMessage != null}">
+        <div th:if="${successMessage != null}" class="tag" style="width: 100%; padding: 12px 18px; border-radius: 12px; font-size: 13.5px; margin-bottom: 16px;">
+            <span>✨</span> <span th:text="${successMessage}">Success message</span>
+        </div>
+        <div th:if="${errorMessage != null}" class="tag" style="width: 100%; padding: 12px 18px; border-radius: 12px; font-size: 13.5px; margin-bottom: 16px; background: rgba(255, 123, 138, 0.2); color: #FF7B8A;">
+            <span>⚠️</span> <span th:text="${errorMessage}">Error message</span>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <main>
+        <th:block th:replace="${content}" />
+    </main>
+
+    <!-- Global Footer -->
+    <footer>
+        <div>
+            <span>&copy; 2026 <strong>HackHub</strong> &bull; Crafted &amp; Engineered by <span style="font-weight: 700; color: #FFFFFF; background: linear-gradient(90deg, #A88BFF, #C4B5FF); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Laasika Fogla</span>, <span style="font-weight: 700; color: #FFFFFF; background: linear-gradient(90deg, #A88BFF, #C4B5FF); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Divjot Uppal</span> &amp; <span style="font-weight: 700; color: #FFFFFF; background: linear-gradient(90deg, #A88BFF, #C4B5FF); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Dhruvil Chawda</span></span>
+            <div style="font-size: 12px; color: var(--muted); margin-top: 4px;">Designed &amp; built for fair, reliable, multi-round hackathons.</div>
+        </div>
+        <div style="display: flex; gap: 16px; align-items: center; flex-wrap: wrap;">
+            <a th:href="@{/#features}">Features</a>
+            <span>&middot;</span>
+            <a th:href="@{/#events}">Events</a>
+            <span>&middot;</span>
+            <a th:href="@{/#contact}">Contact</a>
+            <span>&middot;</span>
+            <a href="#top" style="color: var(--acc2); font-weight: 500;">Back to top &uarr;</a>
+        </div>
+    </footer>
+
+    <!-- Global Toast Container -->
+    <div class="toast-container"></div>
+
+    <!-- Core Script -->
+    <script th:src="@{/js/hackhub.js}"></script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: body(~{::content})}">
+<head><title>Create Hackathon</title></head>
+<body>
+<th:block th:fragment="content">
+
+<div class="container" style="max-width: 680px;">
+    <div class="fc">
+        <h2>Host a New <span class="grad">Hackathon</span></h2>
+        <p class="lead" style="text-align: left; margin: 4px 0 24px 0;">Configure your event details. As creator, you will hold the Organizer role.</p>
+
+        <form th:action="@{/events}" th:object="${eventDto}" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+
+            <div class="form-group">
+                <label for="title">Hackathon Title</label>
+                <input type="text" id="title" th:field="*{title}" placeholder="e.g., Global AI Breakthrough 2026" required />
+                <div th:if="${#fields.hasErrors('title')}" class="msg">
+                    <span th:errors="*{title}">Title error</span>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="description">Event Description & Guidelines</label>
+                <textarea id="description" th:field="*{description}" placeholder="Provide event goals, schedule, rules, and submission guidelines..." required rows="6"></textarea>
+                <div th:if="${#fields.hasErrors('description')}" class="msg">
+                    <span th:errors="*{description}">Description error</span>
+                </div>
+                <p class="form-hint">Participants and judges will see this overview on the Event Hub.</p>
+            </div>
+
+            <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 24px;">
+                <a th:href="@{/my-events}" class="btn ghost">Cancel</a>
+                <button type="submit" class="btn lg">
+                    Create & Open Dashboard &rarr;
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+</th:block>
+</body>
+</html>

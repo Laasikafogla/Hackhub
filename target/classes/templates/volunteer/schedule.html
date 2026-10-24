@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: body(~{::content})}">
+<head><title>Volunteer Desk – HackHub</title></head>
+<body>
+<th:block th:fragment="content">
+
+<div class="container">
+    <div style="margin-bottom: 32px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
+            <div>
+                <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 8px;">
+                    <div class="tag p"><span>📋</span> Volunteer Operations Desk</div>
+                    <span th:if="${event.status.toString() == 'DRAFT'}" class="tag" style="background: rgba(255, 255, 255, 0.05); color: var(--muted);">Draft</span>
+                    <span th:if="${event.status.toString() == 'REGISTRATION_OPEN'}" class="tag" style="background: rgba(144, 255, 203, 0.15); color: #90FFCB; border-color: rgba(144, 255, 203, 0.3);">Registration Open</span>
+                    <span th:if="${event.status.toString() == 'JUDGING'}" class="tag" style="background: rgba(168, 139, 255, 0.15); color: #C4B5FF; border-color: rgba(168, 139, 255, 0.3);">Judging Live</span>
+                    <span th:if="${event.status.toString() == 'COMPLETED'}" class="tag" style="background: rgba(144, 255, 203, 0.15); color: #90FFCB; border-color: rgba(144, 255, 203, 0.3);">Concluded</span>
+                </div>
+                <h1 th:text="${event.title}" style="font-size: clamp(28px, 4vw, 42px); margin-bottom: 4px;">Event Title</h1>
+                <p class="lead" style="text-align: left; margin: 0; font-size: 14px;">Presentation schedule, room allocations, and live team check-in portal.</p>
+            </div>
+
+            <div>
+                <a th:href="@{/events/{id}(id=${event.id})}" class="btn ghost">
+                    &larr; Event Hub
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panels & Teams Schedule List -->
+    <div th:each="r : ${rounds}" class="fc" style="margin-bottom: 28px; padding: 28px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--line);">
+            <div>
+                <h3 th:text="'Round ' + ${r.number} + ': ' + ${r.name}" style="margin: 0 0 4px 0;">Round 1</h3>
+                <span style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);" th:text="'Status: ' + ${r.status}">ACTIVE</span>
+            </div>
+            <span class="tag" th:text="${#lists.size(r.panels)} + ' Panel(s)'">1 Panel</span>
+        </div>
+
+        <div th:if="${not #lists.isEmpty(r.panels)}" class="grid-2">
+            <div th:each="p : ${r.panels}" style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--line); border-radius: 12px; padding: 20px;">
+                <h4 style="color: var(--acc2); margin-bottom: 14px; font-size: 16px;" th:text="${p.name}">Panel Alpha</h4>
+
+                <div class="table-responsive">
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid var(--line); text-align: left; font-size: 12px; color: var(--muted); text-transform: uppercase;">
+                                <th style="padding: 8px 12px;">Team</th>
+                                <th style="padding: 8px 12px;">Project</th>
+                                <th style="padding: 8px 12px;">Arrival</th>
+                                <th style="padding: 8px 12px; text-align: right;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="pt : ${p.panelTeams}" style="border-bottom: 1px solid rgba(255, 255, 255, 0.04); font-size: 13.5px;">
+                                <td style="padding: 10px 12px;">
+                                    <strong th:text="${pt.team.name}">Alpha</strong>
+                                    <div th:if="${pt.team.disqualified}">
+                                        <span class="tag" style="background: rgba(255, 123, 138, 0.15); color: #FF7B8A; font-size: 10px; padding: 2px 6px;">Disqualified</span>
+                                    </div>
+                                </td>
+                                <td style="padding: 10px 12px; color: var(--muted);" th:text="${pt.team.projectTitle}">Project Title</td>
+                                <td style="padding: 10px 12px;">
+                                    <span th:id="'checkin-status-' + ${pt.team.id}" 
+                                          class="tag" 
+                                          th:style="${pt.team.checkedIn ? 'background: rgba(144, 255, 203, 0.15); color: #90FFCB; border-color: rgba(144, 255, 203, 0.3);' : 'background: rgba(255, 255, 255, 0.05); color: var(--muted); border-color: var(--line);'}">
+                                        <span th:text="${pt.team.checkedIn ? '✓ Arrived' : 'Pending'}">Pending</span>
+                                    </span>
+                                </td>
+                                <td style="padding: 10px 12px; text-align: right;">
+                                    <button type="button" 
+                                            class="btn ghost sm checkin-toggle-btn" 
+                                            th:data-event-id="${event.id}" 
+                                            th:data-team-id="${pt.team.id}"
+                                            style="padding: 4px 10px; font-size: 12px;"
+                                            th:text="${pt.team.checkedIn ? 'Check-Out' : 'Check-In'}">
+                                        Toggle
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(p.panelTeams)}">
+                                <td colspan="4" style="padding: 16px; text-align: center; color: var(--muted); font-size: 13px;">No teams assigned to this panel yet.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div th:if="${#lists.isEmpty(r.panels)}" style="color: var(--muted); padding: 12px 0; font-size: 13.5px;">
+            No panels configured for this round.
+        </div>
+    </div>
+
+    <div th:if="${#lists.isEmpty(rounds)}" class="fc" style="text-align: center; padding: 48px 24px;">
+        <p class="lead" style="margin: 0; font-size: 14px;">No rounds or schedules have been set up for this event yet.</p>
+    </div>
+</div>
+
+</th:block>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: body(~{::content})}">
+<head><title>My Events</title></head>
+<body>
+<th:block th:fragment="content">
+
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; flex-wrap: wrap; gap: 16px;">
+        <div>
+            <h2>My Events Dashboard</h2>
+            <p class="lead" style="text-align: left; margin: 4px 0 0 0;" th:text="'Logged in as ' + ${userName}">User dashboard</p>
+        </div>
+        <a th:href="@{/events/new}" class="btn lg">
+            + Host New Hackathon
+        </a>
+    </div>
+
+    <div th:if="${memberships != null and not #lists.isEmpty(memberships)}" class="grid-2">
+        <div th:each="m : ${memberships}" class="fc">
+            <div class="card-header">
+                <span th:replace="~{components :: statusBadge(${m.event.status})}"></span>
+                <span class="tag" th:classappend="${m.role.name() == 'ORGANIZER' ? 'p' : ''}" th:text="${m.role}">Role</span>
+            </div>
+            <h3 th:text="${m.event.title}">Event Title</h3>
+            <p class="text-muted" style="margin-bottom: 24px;" th:text="${#strings.abbreviate(m.event.description, 130)}">Description</p>
+            
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <!-- Link according to role -->
+                <a th:if="${m.role.name() == 'ORGANIZER'}" th:href="@{/events/{id}/manage(id=${m.event.id})}" class="btn sm">
+                    Manage Event
+                </a>
+                <a th:if="${m.role.name() == 'JUDGE'}" th:href="@{/events/{id}/judge(id=${m.event.id})}" class="btn sm">
+                    Judge Workspace
+                </a>
+                <a th:if="${m.role.name() == 'VOLUNTEER'}" th:href="@{/events/{id}/volunteer(id=${m.event.id})}" class="btn sm">
+                    Volunteer Schedule
+                </a>
+                <a th:href="@{/events/{id}(id=${m.event.id})}" class="btn ghost sm">
+                    Event Hub
+                </a>
+                <a th:if="${m.event.status.name() == 'COMPLETED' or m.role.name() == 'ORGANIZER'}" th:href="@{/events/{id}/leaderboard(id=${m.event.id})}" class="btn ghost sm">
+                    Leaderboard
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Empty State -->
+    <div th:if="${memberships == null or #lists.isEmpty(memberships)}" class="fc" style="text-align: center; padding: 48px 24px;">
+        <h3>No Events Yet</h3>
+        <p class="text-muted" style="margin: 8px 0 24px 0;">You are not currently registered or participating in any events.</p>
+        <div style="display: flex; gap: 12px; justify-content: center;">
+            <a th:href="@{/events/new}" class="btn">+ Host a Hackathon</a>
+            <a th:href="@{/#events}" class="btn ghost">Browse Active Events</a>
+        </div>
+    </div>
+</div>
+
+</th:block>
+</body>
+</html>

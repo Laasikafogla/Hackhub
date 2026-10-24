@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: body(~{::content})}">
+<head><title>Edit Team – HackHub</title></head>
+<body>
+<th:block th:fragment="content">
+
+<div class="container" style="max-width: 680px;">
+    <div style="margin-bottom: 24px;">
+        <a th:href="@{/events/{id}/teams/{teamId}(id=${event.id}, teamId=${team.id})}" style="color: var(--muted); font-size: 14px; text-decoration: none;">
+            &larr; Back to <span th:text="${team.name}">Team</span>
+        </a>
+    </div>
+
+    <div class="fc" style="padding: 36px 32px;">
+        <div style="margin-bottom: 24px;">
+            <div class="tag p" style="margin-bottom: 8px;"><span>✏️</span> Update Submission</div>
+            <h2>Edit Team: <span style="background: var(--grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent;" th:text="${team.name}">Team Name</span></h2>
+            <p class="lead" style="text-align: left; margin-top: 6px; font-size: 14px;">Modify your project description, repo link, or roster. Submissions lock once judging begins.</p>
+        </div>
+
+        <form th:action="@{/events/{id}/teams/{teamId}/edit(id=${event.id}, teamId=${team.id})}" th:object="${teamDto}" method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+
+            <div class="form-group" style="margin-bottom: 18px;">
+                <label for="name" style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; color: #E8E5F7;">Team Name</label>
+                <input type="text" id="name" th:field="*{name}" required />
+                <div th:if="${#fields.hasErrors('name')}" class="error-message" style="margin-top: 6px; font-size: 12px; color: #FF7B8A;">
+                    <span th:errors="*{name}">Name error</span>
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 18px;">
+                <label for="projectTitle" style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; color: #E8E5F7;">Project Title</label>
+                <input type="text" id="projectTitle" th:field="*{projectTitle}" required />
+                <div th:if="${#fields.hasErrors('projectTitle')}" class="error-message" style="margin-top: 6px; font-size: 12px; color: #FF7B8A;">
+                    <span th:errors="*{projectTitle}">Project title error</span>
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 18px;">
+                <label for="description" style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; color: #E8E5F7;">Project Description</label>
+                <textarea id="description" th:field="*{description}" required rows="4"></textarea>
+                <div th:if="${#fields.hasErrors('description')}" class="error-message" style="margin-top: 6px; font-size: 12px; color: #FF7B8A;">
+                    <span th:errors="*{description}">Description error</span>
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 18px;">
+                <label for="repoUrl" style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; color: #E8E5F7;">Repository URL</label>
+                <input type="url" id="repoUrl" th:field="*{repoUrl}" required />
+                <div th:if="${#fields.hasErrors('repoUrl')}" class="error-message" style="margin-top: 6px; font-size: 12px; color: #FF7B8A;">
+                    <span th:errors="*{repoUrl}">Repo URL error</span>
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 24px;">
+                <label for="memberNames" style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; color: #E8E5F7;">Team Member Names</label>
+                <textarea id="memberNames" th:field="*{memberNames}" required rows="3"></textarea>
+                <div th:if="${#fields.hasErrors('memberNames')}" class="error-message" style="margin-top: 6px; font-size: 12px; color: #FF7B8A;">
+                    <span th:errors="*{memberNames}">Member names error</span>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 12px; justify-content: flex-end; padding-top: 16px; border-top: 1px solid var(--line);">
+                <a th:href="@{/events/{id}/teams/{teamId}(id=${event.id}, teamId=${team.id})}" class="btn ghost">Cancel</a>
+                <button type="submit" class="btn">
+                    Save Changes &rarr;
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+</th:block>
+</body>
+</html>
