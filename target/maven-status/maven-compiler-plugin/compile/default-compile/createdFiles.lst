@@ -38,6 +38,7 @@ com/hackhub/config/CustomUserDetails.class
 com/hackhub/service/EventService$1.class
 com/hackhub/controller/VolunteerController.class
 com/hackhub/model/dto/CriterionCreateDto.class
+com/hackhub/config/DatabaseConfig.class
 com/hackhub/config/CustomUserDetailsService.class
 com/hackhub/model/entity/EventMember.class
 com/hackhub/model/dto/LeaderboardEntryDto.class

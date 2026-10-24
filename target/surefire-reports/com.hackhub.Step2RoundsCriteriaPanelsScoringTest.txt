@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: com.hackhub.Step2RoundsCriteriaPanelsScoringTest
 -------------------------------------------------------------------------------
-Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.803 s -- in com.hackhub.Step2RoundsCriteriaPanelsScoringTest
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.950 s -- in com.hackhub.Step2RoundsCriteriaPanelsScoringTest

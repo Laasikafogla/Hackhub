@@ -1,6 +1,7 @@
 /Users/Laasika/Codes/projects/Hack/src/main/java/com/hackhub/HackHubApplication.java
 /Users/Laasika/Codes/projects/Hack/src/main/java/com/hackhub/config/CustomUserDetails.java
 /Users/Laasika/Codes/projects/Hack/src/main/java/com/hackhub/config/CustomUserDetailsService.java
+/Users/Laasika/Codes/projects/Hack/src/main/java/com/hackhub/config/DatabaseConfig.java
 /Users/Laasika/Codes/projects/Hack/src/main/java/com/hackhub/config/DemoDataSeeder.java
 /Users/Laasika/Codes/projects/Hack/src/main/java/com/hackhub/config/SecurityConfig.java
 /Users/Laasika/Codes/projects/Hack/src/main/java/com/hackhub/config/SecurityUtils.java
