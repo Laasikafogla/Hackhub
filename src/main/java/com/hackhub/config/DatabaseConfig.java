@@ -9,6 +9,8 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
 
 import javax.sql.DataSource;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 
 @Configuration
 @Profile("prod")
@@ -41,19 +43,16 @@ public class DatabaseConfig {
                 url = url.substring(5);
             }
 
-            // Extract protocol (e.g. postgresql:// or postgres://)
             int schemeIndex = url.indexOf("://");
             if (schemeIndex != -1) {
                 String rest = url.substring(schemeIndex + 3);
 
-                // Split off query string (?...)
                 int queryIndex = rest.indexOf('?');
                 if (queryIndex != -1) {
                     query = rest.substring(queryIndex + 1);
                     rest = rest.substring(0, queryIndex);
                 }
 
-                // Split off database path (/...)
                 int slashIndex = rest.indexOf('/');
                 String authority;
                 if (slashIndex != -1) {
@@ -66,8 +65,6 @@ public class DatabaseConfig {
                     authority = rest;
                 }
 
-                // Inside authority: [userInfo@]host[:port]
-                // The userInfo is separated from host by the LAST '@'
                 int lastAt = authority.lastIndexOf('@');
                 String hostPort;
                 if (lastAt != -1) {
@@ -84,7 +81,6 @@ public class DatabaseConfig {
                     hostPort = authority;
                 }
 
-                // Inside hostPort: host[:port]
                 int colon = hostPort.lastIndexOf(':');
                 if (colon != -1) {
                     host = hostPort.substring(0, colon);
@@ -94,12 +90,10 @@ public class DatabaseConfig {
                     port = "5432";
                 }
             } else {
-                // Raw non-standard URL
                 ds.setJdbcUrl(url.startsWith("jdbc:") ? url : "jdbc:" + url);
             }
         }
 
-        // Fallbacks if not parsed from URL
         if (host == null || host.isBlank()) {
             host = env.getProperty("DB_HOST", "localhost");
         }
@@ -110,12 +104,11 @@ public class DatabaseConfig {
             dbName = env.getProperty("DB_NAME", "postgres");
         }
 
-        // Strip literal brackets if user accidentally left [password]
+        // Strip literal brackets if present (e.g. [my-password])
         if (parsedPass != null && parsedPass.startsWith("[") && parsedPass.endsWith("]")) {
             parsedPass = parsedPass.substring(1, parsedPass.length() - 1);
         }
 
-        // Environment overrides
         String envUser = env.getProperty("SPRING_DATASOURCE_USERNAME");
         if (envUser == null || envUser.isBlank()) {
             envUser = env.getProperty("DB_USER");
@@ -126,11 +119,9 @@ public class DatabaseConfig {
             envPass = env.getProperty("DB_PASSWORD");
         }
 
-        // Determine final username: prioritize URL user if present, else env override
         String finalUser = (parsedUser != null && !parsedUser.isBlank()) ? parsedUser : envUser;
         String finalPass = (parsedPass != null && !parsedPass.isBlank()) ? parsedPass : envPass;
 
-        // If explicit non-default env override provided, allow it to override
         if (envUser != null && !envUser.isBlank() && !"postgres".equals(envUser)) {
             finalUser = envUser;
         }
@@ -138,48 +129,46 @@ public class DatabaseConfig {
             finalPass = envPass;
         }
 
-        // Supabase pooler validation warning
-        if (host != null && host.contains("pooler.supabase.com") && "postgres".equals(finalUser)) {
-            log.warn("===============================================================================");
-            log.warn("WARNING: Connecting to Supabase Pooler with username 'postgres'.");
-            log.warn("Supabase poolers (port 6543 / 5432) require username in format 'postgres.<project-ref>'");
-            log.warn("Example: postgres.svabjhntiuwvpzqixvsb. Using plain 'postgres' will fail authentication!");
-            log.warn("===============================================================================");
+        // Auto-fix for Supabase pooler: if username is missing the tenant ref, auto-append it!
+        boolean isSupabasePooler = host != null && host.contains("pooler.supabase.com");
+        if (isSupabasePooler && finalUser != null && !finalUser.contains(".")) {
+            String projectRef = env.getProperty("SUPABASE_PROJECT_REF", "svabjhntiuwvpzqixvsb");
+            log.info("Auto-appending Supabase project ref '{}' to username '{}' -> '{}.{}'", projectRef, finalUser, finalUser, projectRef);
+            finalUser = finalUser + "." + projectRef;
         }
 
-        // Construct clean JDBC URL
         StringBuilder jdbcUrl = new StringBuilder("jdbc:postgresql://")
                 .append(host)
                 .append(":")
                 .append(port)
                 .append("/")
-                .append(dbName);
+                .append(dbName)
+                .append("?sslmode=require");
 
-        boolean isPooler = "6543".equals(port) || (host != null && host.contains("pooler.supabase.com"));
-
-        jdbcUrl.append("?sslmode=require");
-        if (isPooler) {
-            // Transaction pooler (PgBouncer) requires disabled prepared statement caching
+        if ("6543".equals(port) || isSupabasePooler) {
             jdbcUrl.append("&prepareThreshold=0");
         }
 
         if (query != null && !query.isBlank()) {
             String[] params = query.split("&");
             for (String p : params) {
-                if (!p.startsWith("sslmode=") && !p.startsWith("prepareThreshold=")) {
+                if (!p.startsWith("sslmode=") && !p.startsWith("prepareThreshold=") && !p.startsWith("user=") && !p.startsWith("password=")) {
                     jdbcUrl.append("&").append(p);
                 }
             }
         }
 
-        ds.setJdbcUrl(jdbcUrl.toString());
+        // Also append credentials directly into JDBC URL to prevent any driver/HikariCP mismatch
         if (finalUser != null && !finalUser.isBlank()) {
+            jdbcUrl.append("&user=").append(URLEncoder.encode(finalUser.trim(), StandardCharsets.UTF_8));
             ds.setUsername(finalUser.trim());
         }
         if (finalPass != null && !finalPass.isBlank()) {
+            jdbcUrl.append("&password=").append(URLEncoder.encode(finalPass.trim(), StandardCharsets.UTF_8));
             ds.setPassword(finalPass.trim());
         }
 
+        ds.setJdbcUrl(jdbcUrl.toString());
         ds.setDriverClassName("org.postgresql.Driver");
 
         log.info("Configured PostgreSQL connection -> host: {}, port: {}, database: {}, username: '{}' (password length: {})",
